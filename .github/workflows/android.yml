@@ -1,0 +1,71 @@
+# Builds the Android app on GitHub's computers and tries it in an emulated phone and an emulated television.
+# A tag such as v0.2 also makes the release, with the app and the R36S zip.
+name: Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, 'claude/**' ]
+    tags: [ 'v*' ]
+    paths: [ 'src/**', 'android/**', '.github/workflows/android.yml' ]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: phone, api: 34, target: google_apis, arch: x86_64, abi: x86_64, profile: pixel_6 }
+          - { kind: tv, api: 34, target: android-tv, arch: x86, abi: x86, profile: tv_1080p }
+    steps:
+      - uses: actions/checkout@v4
+      - run: DEBUG=1 ABIS="${{ matrix.abi }}" bash android/build.sh
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          script: bash android/try.sh ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.kind }}", path: shots }
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signing key (from the repository's secrets, if they are set)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          [ -n "$KS_B64" ] || { echo "::warning::No secrets: a throwaway key, so a new version will not install over an old one."; exit 0; }
+          # either secret may be the value alone or the whole secrets file pasted: the key is the longest line, the password whichever line opens it
+          printf '%s\n' "$KS_B64" | tr -d ' \t\r"' | awk 'length > length(best) { best = $0 } END { print best }' | base64 -d > "$RUNNER_TEMP/release.keystore" 2>/dev/null || { echo "::error::ANDROID_KEYSTORE_B64 is not the key"; exit 1; }
+          PASS=""; for c in $(printf '%s\n%s\n' "$KS_PASS" "$KS_B64" | tr -d '\r"' | awk 'NF == 1 && length($1) <= 64 { print $1 }'); do keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$c" > /dev/null 2>&1 && { PASS=$c; break; }; done
+          [ -n "$PASS" ] || { echo "::error::The key does not open with ANDROID_KEYSTORE_PASS"; exit 1; }
+          echo "::add-mask::$PASS"; echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"; echo "KEYSTORE_PASS=$PASS" >> "$GITHUB_ENV"
+      - run: VERSION_CODE=$((GITHUB_RUN_NUMBER + 10)) bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Living-Grid-Android, path: build/Living-Grid-Android.apk, if-no-files-found: error }
+  release:
+    needs: [ try, apk ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Living-Grid-Android }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Living-Grid-Android.apk Living-Grid-R36S.zip --verify-tag --title "Living Grid ${GITHUB_REF_NAME#v} for Android and the R36S" --notes-file docs/release-notes.md

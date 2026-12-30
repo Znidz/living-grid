@@ -16,13 +16,19 @@
 #include "engine/still.h"
 #include "font_data.h"
 #include "shaders.h"
-#define VERSION "0.1"
+#define VERSION "0.2"
+#ifdef __ANDROID__
+#include <unistd.h>
+#define ANDROID_ 1
+#else
+#define ANDROID_ 0
+#endif
 static float cl(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
 static float rf(void) { return rand() / (RAND_MAX + 1.f); }
 static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
-enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_LINES, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_TEST = O_COUNT, M_QUIT, M_COUNT };
+enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_LINES, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_QUIT = O_COUNT + !ANDROID_, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
 static const char *const n_look[] = { "TILES", "SPRITES" }, *const n_mood[] = { "CALM", "DARK", "SPACE", "RAIN", "MACHINE", "PACIFIC", "TAPES" }, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_often[] = { "OFF", "NOW AND THEN", "SOMETIMES", "OFTEN" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
     { "look", "LOOK", n_look, 2, 0 }, { "mood", "MOOD", n_mood, 7, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 0 },
@@ -55,6 +61,7 @@ static void audio_cb(void *u, Uint8 *s, int len)
 
 /* ---------------------------------------------------------------- the squares */
 #define MAXC 512
+static struct { int axis, at, end, way, every, slot; float hue; } run_[2]; static int nrun, lnon[7]; static float ln[6][4];      /* the moving highlights */
 static int W = 8, H = 8, curx = 3, cury = 4; static float curt; static unsigned char al[MAXC], ct[MAXC * 4]; static float en[MAXC], hu[MAXC], fl[MAXC], id_[MAXC]; static int age[MAXC], nc;
 static float chd[4] = { .75f, 0, .33f, .6f };                  /* the four notes of the chord, 0..1 round the octave */
 static float L[2], R[2], stick[4]; static int frozen, paused;
@@ -62,7 +69,12 @@ static int at(int x, int y) { return (y + H) % H * W + (x + W) % W; }
 static float colour(void) { return (chd[nc++ & 3] - .4f) * .5f; }
 static void born(int i, float c) { al[i] = 1; age[i] = 0; hu[i] = c; id_[i] = rf(); }
 static void hit(int x, int y, float c, int n) { const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
-static void grid_new(void) { W = O[O_GRID].v ? 16 : 8; H = O[O_GRID].v ? 12 : 8; memset(al, 0, sizeof al); memset(en, 0, sizeof en); memset(fl, 0, sizeof fl); for (int i = 0; i < W * H; i++) if (rf() < .3f) born(i, rf() * .3f); curx = W / 2 - 1; cury = H / 2; }
+static int sw = 640, sh = 480;                                 /* the screen, in pixels: any shape */
+static void grid_size(int *w, int *h)                          /* filling the screen: 9 squares across the short side (12 if it is nearly square), as many as fit along the long one */
+{
+    const float a = sw > sh ? (float)sw / sh : (float)sh / sw; const int s = a < 1.5f ? 12 : 9, l = cl(s * a + .5f, s, 32); *w = *h = 8; if (O[O_GRID].v) { *w = sw > sh ? l : s; *h = sw > sh ? s : l; }
+}
+static void grid_new(void) { grid_size(&W, &H); nrun = 0; memset(ln, 0, sizeof ln); memset(lnon, 0, sizeof lnon); memset(al, 0, sizeof al); memset(en, 0, sizeof en); memset(fl, 0, sizeof fl); for (int i = 0; i < W * H; i++) if (rf() < .3f) born(i, rf() * .3f); curx = W / 2 - 1; cury = H / 2; }
 static void sing(int x, int y, int vel) { amb_play(52 + x * 28 / W + (y >= H / 2 ? 12 : 0), vel); }
 static struct { int x, y, wait; } song[3]; static int nsong;
 static void live(void)                                         /* Conway's rules, on a grid whose edges join, plus old age so that nothing stands still */
@@ -76,7 +88,7 @@ static void live(void)                                         /* Conway's rules
 }
 
 /* ---------------------------------------------------------------- lines and heartbeat: both move on the engine's own steps (sixteenth notes) */
-static struct { int axis, at, end, way, every, slot; float hue; } run_[2]; static int nrun; static float ln[6][4], bt, btto;      /* bt: the heartbeat, 0 to 1, which the glow, trails and rainbow follow */ static const float beatk[4] = { 0, .18f, .35f, .5f }; static int nln, tick, lnon[7];
+static float bt, btto;      /* bt: the heartbeat, 0 to 1, which the glow, trails and rainbow follow */ static const float beatk[4] = { 0, .18f, .35f, .5f }; static int nln, tick;
 static void tock(void)
 {
     static const int gap[4] = { 0, 96, 48, 20 }; tick++;
@@ -97,7 +109,7 @@ static void tock(void)
 #define X(r,n,a) static r (GL_APIENTRY *g##n) a;
 GLF(X)
 #undef X
-static SDL_Window *win; static SDL_GLContext ctx; static int sw = 640, sh = 480;
+static SDL_Window *win; static SDL_GLContext ctx; static float VW = 640, VH = 480; static int unit = 1;      /* text is laid out on a sheet of VW x VH, which has the shape of the screen. unit: how many pixels make one dot of the old screen */
 enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_txt, t_cells, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too */
 static GLuint shader(GLenum k, const char *def, const char *src) { const char *s[2] = { def, src }; GLuint h = gCreateShader(k); gShaderSource(h, 2, s, 0); gCompileShader(h); GLint ok; gGetShaderiv(h, GL_COMPILE_STATUS, &ok); if (!ok) { char l[900]; gGetShaderInfoLog(h, 900, 0, l); printf("shader: %s\n", l); } return h; }
 static GLuint prog(const char *vs, const char *def, const char *fs)
@@ -112,33 +124,41 @@ static GLuint texture(int w, int h, GLenum f, const void *d, int q)
 }
 static void targets(void)
 {
-    const int s = quality ? 2 : 1, sz[NFB][2] = { { sw / s, sh / s }, { sw / 2, sh / 2 }, { sw / 2, sh / 2 }, { sw / 4, sh / 4 }, { sw / 4, sh / 4 }, { sw / 4, sh / 4 } }; gActiveTexture(GL_TEXTURE0);
+    /* the short side of each picture. On big screens the soft ones stay small: they look the same, and it is far less work */
+    const int m = sw < sh ? sw : sh, q = (m > 1080 ? 1080 : m) / (quality ? 2 : 1), t = m / 2 > 360 ? 360 : m / 2, g = m / 4 > 135 ? 135 : m / 4, side[NFB] = { q, t, t, g, g, g }; int sz[NFB][2]; for (int i = 0; i < NFB; i++) { sz[i][0] = (float)sw * side[i] / m + .5f; sz[i][1] = (float)sh * side[i] / m + .5f; }
+    const float k = fminf(sw / 440.f, sh / 480.f); VW = sw / k; VH = sh / k; unit = m / 480.f + .5f; if (unit < 1) unit = 1; gActiveTexture(GL_TEXTURE0);
     for (int i = 0; i < NFB; i++) { if (fb[i].t) { gDeleteFramebuffers(1, &fb[i].f); gDeleteTextures(1, &fb[i].t); } fb[i].w = sz[i][0]; fb[i].h = sz[i][1]; fb[i].t = texture(fb[i].w, fb[i].h, GL_RGBA, 0, GL_LINEAR); gGenFramebuffers(1, &fb[i].f); gBindFramebuffer(GL_FRAMEBUFFER, fb[i].f); gFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fb[i].t, 0);
         if (gCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) printf("framebuffer %d incomplete\n", i); gClear(GL_COLOR_BUFFER_BIT); }
 }
+static struct { GLuint p; const char *n; GLint at; } known[512]; static void gl_things(void);
 static int gl_init(int windowed)
 {
     SDL_SetHint("SDL_OPENGL_ES_DRIVER", "1");                     /* handhelds have GLES, not desktop OpenGL */
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0); SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    win = SDL_CreateWindow("Living Grid", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 640, 480, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | (windowed ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP));
+    win = SDL_CreateWindow("Living Grid", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, sw, sh, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | (windowed ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP));
     if (!win || !(ctx = SDL_GL_CreateContext(win))) { printf("graphics: %s\n", SDL_GetError()); return 0; }
 #define X(r,n,a) if (!(g##n = (void *)SDL_GL_GetProcAddress("gl" #n))) { printf("graphics: no gl" #n "\n"); return 0; }
     GLF(X)
 #undef X
     SDL_GL_GetDrawableSize(win, &sw, &sh); printf("graphics: %s, %s, screen %d x %d\n", gGetString(GL_RENDERER), gGetString(GL_VERSION), sw, sh);
     if (SDL_GL_SetSwapInterval(1)) printf("no screen sync: %s\n", SDL_GetError());
-    SDL_ShowCursor(0); gPixelStorei(GL_UNPACK_ALIGNMENT, 1); gClearColor(0, 0, 0, 1); gEnableVertexAttribArray(0);
-    static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, GL_NEAREST); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST);
+    SDL_ShowCursor(0); gl_things(); return 1;
+}
+static void gl_things(void)                                    /* everything we keep in the graphics chip. Android can throw it away while the app is in the background, so this can run again */
+{
+    memset(fb, 0, sizeof fb); memset(p_mix, 0, sizeof p_mix); memset(known, 0, sizeof known);
+    gPixelStorei(GL_UNPACK_ALIGNMENT, 1); gClearColor(0, 0, 0, 1); gEnableVertexAttribArray(0);
+    static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST);
     for (int i = 0; i < 2; i++) p_look[i] = prog(VS, "", FS_LOOK[i]); p_trail = prog(VS, "", FS_TRAIL); p_bright = prog(VS, "", FS_BRIGHT); p_blur = prog(VS, "", FS_BLUR); p_txt = prog(VS_TXT, "", FS_TXT);
     p_sky = prog(VS, "", FS_SKY);
-    targets(); return 1;
+    targets();
 }
 static GLuint mixer(int i) { if (!p_mix[i]) { char d[120]; snprintf(d, sizeof d, "%s%s%s%s%s", i & 1 ? "#define TRAILS\n" : "", i & 2 ? "#define RAINBOW\n" : "", i & 4 ? "#define TUBE\n" : "", i & 8 ? "#define NOISE\n" : "", i & 16 ? "#define SKY\n" : ""); p_mix[i] = prog(VS, d, FS_MIX); } return p_mix[i]; }      /* made when first needed */
 static float clean, soft_;                                     /* 0..1: how far into the look of PACIFIC (blue, white, very little old television) or TAPES (muted colours) */
 static double T; static float hue = .08f, bass, lit = .9f, menu_in;
 static GLint U(GLuint p, const char *n)                       /* asking the driver where a setting lives is slow, so ask once */
 {
-    static struct { GLuint p; const char *n; GLint at; } c[512]; unsigned h = ((unsigned)(uintptr_t)n * 31 + p * 7) & 511; for (int k = 0; k < 512; k++, h = (h + 1) & 511) { if (c[h].n == n && c[h].p == p) return c[h].at; if (!c[h].n) { c[h].n = n; c[h].p = p; return c[h].at = gGetUniformLocation(p, n); } } return gGetUniformLocation(p, n);
+    unsigned h = ((unsigned)(uintptr_t)n * 31 + p * 7) & 511; for (int k = 0; k < 512; k++, h = (h + 1) & 511) { if (known[h].n == n && known[h].p == p) return known[h].at; if (!known[h].n) { known[h].n = n; known[h].p = p; return known[h].at = gGetUniformLocation(p, n); } } return gGetUniformLocation(p, n);
 }
 static void use(GLuint p, int to)
 {
@@ -147,32 +167,44 @@ static void use(GLuint p, int to)
 }
 static void bind(int u, GLuint t) { gActiveTexture(GL_TEXTURE0 + u); gBindTexture(GL_TEXTURE_2D, t); }
 static void quad(void) { static const float q[] = { 0, 0, 1, 0, 0, 1, 1, 1 }; gVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, q); gDrawArrays(GL_TRIANGLE_STRIP, 0, 4); }
-static float vb[6000][4]; static int vn;                       /* text and boxes: on a sheet of 640 x 480 */
-static void rect(float x, float y, float w, float h, float u, float v, float tu, float tv) { if (vn > 5990) return; const float p[4][4] = { { x, y, u, v }, { x + w, y, u + tu, v }, { x, y + h, u, v + tv }, { x + w, y + h, u + tu, v + tv } }; static const int o[6] = { 0, 1, 2, 1, 3, 2 }; for (int i = 0; i < 6; i++, vn++) { vb[vn][0] = p[o[i]][0] / 640; vb[vn][1] = p[o[i]][1] / 480; vb[vn][2] = p[o[i]][2]; vb[vn][3] = p[o[i]][3]; } }
+static float vb[6000][4]; static int vn;                       /* text and boxes */
+static void rect(float x, float y, float w, float h, float u, float v, float tu, float tv) { if (vn > 5990) return; const float p[4][4] = { { x, y, u, v }, { x + w, y, u + tu, v }, { x, y + h, u, v + tv }, { x + w, y + h, u + tu, v + tv } }; static const int o[6] = { 0, 1, 2, 1, 3, 2 }; for (int i = 0; i < 6; i++, vn++) { vb[vn][0] = p[o[i]][0] / VW; vb[vn][1] = p[o[i]][1] / VH; vb[vn][2] = p[o[i]][2]; vb[vn][3] = p[o[i]][3]; } }
 static void ink(float r, float g, float b, float a) { if (vn) { gUniform4f(U(p_txt, "col"), r, g, b, a); gVertexAttribPointer(0, 4, GL_FLOAT, 0, 0, vb); gDrawArrays(GL_TRIANGLES, 0, vn); } vn = 0; }
 static void text(float x, float y, const char *s) { for (; *s; s++, x += 8) { const int c = *s - 32; if (c > 0 && c < 95) rect(x, y, 8, 16, c / 96.f, 0, 1 / 96.f, 1); } }
 
 /* ---------------------------------------------------------------- what is on the screen besides the squares */
 static char said[64]; static float said_t; static void say(const char *s) { snprintf(said, sizeof said, "%s", s); said_t = 2.6f; }
 static int menu, row, test = -1; static float test_t; static double t_frame, t_worst; static int t_n, t_slow; static float slow_for;
+static int touch_ui, tv; static float bar_t;                    /* a phone or tablet; a television. bar_t: how long the buttons on the screen stay */
+static const char *const n_bar[5] = { "MENU", "MOOD", "LOOK", "NEW", "FREEZE" };
+static struct { int cols, rows; float rh, x, y, w, h; } box;   /* the menu: one column, or two on a wide screen, with room for fingers where there is any */
+static void menu_box(void) { box.cols = VW >= 880 ? 2 : 1; box.rows = (M_COUNT + box.cols - 1) / box.cols; box.rh = cl((VH - 144) / box.rows, 21, 40); box.w = 420 * box.cols; box.h = box.rows * box.rh + 60; box.x = (VW - box.w) / 2; box.y = (VH - box.h) / 2; }
+static int menu_at(float x, float y) { menu_box(); const int c = floorf((x - box.x) / 420), r = floorf((y - box.y - 10) / box.rh); return c < 0 || c >= box.cols || r < 0 || r >= box.rows || c * box.rows + r >= M_COUNT ? -1 : c * box.rows + r; }
+static float bar_x(int i) { return VW / 2 - 212 + i * 86; }
 static void words(void)
 {
-    if (!menu && said_t <= 0 && test < 0) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    if (menu) { rect(110, 50, 420, 396, -1, -1, 0, 0); ink(0, .02f, .05f, .72f); for (int i = 0; i < M_COUNT; i++) { const float y = 62 + i * 21; if (i == row) { rect(118, y - 2, 404, 20, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } text(130, y, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(290, y, O[i].names[O[i].v]); if (i == M_TEST) text(290, y, "ONE MINUTE"); ink(.85f, 1, .95f, 1); }
-        text(130, 418, "LEFT, RIGHT: CHANGE   A: OK   SELECT: CLOSE"); ink(.5f, .7f, .75f, 1); }
-    else { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF 12", test + 1); const char *s = test >= 0 ? b : said; const float w = strlen(s) * 8 + 20; rect(320 - w / 2, 440, w, 24, -1, -1, 0, 0); const float a = test >= 0 ? 1 : cl(said_t * 2, 0, 1); ink(0, 0, 0, .6f * a); text(330 - w / 2, 444, s); ink(.85f, 1, .95f, a); }
+    if (!menu && said_t <= 0 && test < 0 && bar_t <= 0) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (menu) {
+        menu_box(); rect(box.x, box.y, box.w, box.h, -1, -1, 0, 0); ink(0, .02f, .05f, .78f);
+        for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * 420, y = box.y + 10 + i % box.rows * box.rh; if (i == row) { rect(x + 8, y, 404, box.rh - 1, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } const float ty = y + (box.rh - 16) / 2; text(x + 20, ty, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(x + 180, ty, O[i].names[O[i].v]); if (i == M_TEST) text(x + 180, ty, "ONE MINUTE"); ink(.85f, 1, .95f, 1); }
+        const char *s = touch_ui ? "TAP TO CHANGE   TAP OUTSIDE TO CLOSE" : tv ? "LEFT, RIGHT: CHANGE   OK: CHOOSE   BACK: CLOSE" : "LEFT, RIGHT: CHANGE   A: OK   SELECT: CLOSE"; text(VW / 2 - strlen(s) * 4, box.y + box.h - 32, s); ink(.5f, .7f, .75f, 1); }
+    else {
+        if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.07f, .13f, .18f, .72f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 4, VH - 56, n_bar[i]); ink(.85f, 1, .95f, a); }
+        if (said_t > 0 || test >= 0) { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF 12", test + 1); const char *s = test >= 0 ? b : said; const float w = strlen(s) * 8 + 20, y = VH - (touch_ui ? 106 : 40); rect(VW / 2 - w / 2, y, w, 24, -1, -1, 0, 0); const float a = test >= 0 ? 1 : cl(said_t * 2, 0, 1); ink(0, 0, 0, .6f * a); text(VW / 2 + 10 - w / 2, y + 4, s); ink(.85f, 1, .95f, a); } }
     gDisable(GL_BLEND);
 }
+static float cell(void) { const float a = (float)sw / sh; return (a / W < 1.f / H ? a / W : 1.f / H) * (O[O_GRID].v ? 1 : .94f); }      /* the size of a square: 1 is the height of the screen */
 static void draw(float d)
 {
     for (int i = 0; i < W * H; i++) { ct[i * 4] = cl(en[i] + fl[i] * .3f, 0, 1) * 255; ct[i * 4 + 1] = (hu[i] - floorf(hu[i])) * 255; ct[i * 4 + 2] = fl[i] * 255; ct[i * 4 + 3] = id_[i] * 255; }
-    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); GLuint p = p_look[O[O_LOOK].v]; use(p, F_SCENE); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), (a / W < 1.f / H ? a / W : 1.f / H) * (O[O_GRID].v ? 1 : .94f)); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); gUniform4fv(U(p, "ln"), 6, ln[0]); quad();
+    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); GLuint p = p_look[O[O_LOOK].v]; use(p, F_SCENE); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); gUniform4fv(U(p, "ln"), 6, ln[0]); quad();
     int src = F_SCENE; const int trails = O[O_TRAIL].v > 0;
     const float bk = beatk[O[O_BEAT].v], bg = 1 - .5f * bk + 1.7f * bk * bt;      /* dims between beats, swells on them */
     if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - clean), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
     if (O[O_BLOOM].v) { p = p_bright; use(p, F_G0); bind(0, fb[src].t); gUniform2f(U(p, "px"), 1.f / fb[src].w, 1.f / fb[src].h); quad(); p = p_blur; for (int k = 0; k < (quality > 1 ? 1 : 2); k++) { use(p, F_G1); bind(0, fb[F_G0].t); gUniform2f(U(p, "px"), (1.f + k) / fb[F_G0].w, 0); quad(); use(p, F_G0); bind(0, fb[F_G1].t); gUniform2f(U(p, "px"), 0, (1.f + k) / fb[F_G0].h); quad(); } }
     const int sky = clean > .01f; if (sky) { use(p_sky, F_SKY); quad(); }
-    const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * clean); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); use(p, -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), 0, sh / 3.f); gUniform4f(U(p, "fx"), amt(O_BLOOM) * 1.3f * (1 - .5f * clean) * bg, amt(O_TRAIL) * (1 - .4f * clean) * (1 - .45f * bk + 1.1f * bk * bt), rb * (1 - .3f * bk + 1.2f * bk * bt), amt(O_SCAN)); gUniform1f(U(p, "tube"), amt(O_TUBE)); gUniform1f(U(p, "noise"), amt(O_NOISE) * (1 - .4f * clean)); quad(); words();
+    const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * clean); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); use(p, -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), unit, (float)sh / (3 * unit)); if (ANDROID_ || tv) gViewport(2 * unit * sinf(T / 61), 2 * unit * cosf(T / 83), sw, sh);      /* on phones and TVs the picture creeps a few pixels about, so nothing burns in */
+    gUniform4f(U(p, "fx"), amt(O_BLOOM) * 1.3f * (1 - .5f * clean) * bg, amt(O_TRAIL) * (1 - .4f * clean) * (1 - .45f * bk + 1.1f * bk * bt), rb * (1 - .3f * bk + 1.2f * bk * bt), amt(O_SCAN)); gUniform1f(U(p, "tube"), amt(O_TUBE)); gUniform1f(U(p, "noise"), amt(O_NOISE) * (1 - .4f * clean)); quad(); gViewport(0, 0, sw, sh); words();
 }
 
 /* ---------------------------------------------------------------- buttons */
@@ -215,14 +247,41 @@ static void press(int b)
         case B_START: paused = !paused; volto = paused ? 0 : 1; say(paused ? "PAUSED" : "PLAYING"); break; }
 }
 static void button(int b, int down) { if (b < 0 || held[b] == down) return; if (down) press(b); held[b] = down; if (!down && b == B_SEL && !sel_used) { menu = !menu; idle = 0; if (!menu) opts(1); } }
-static int gc_btn(int b) { switch (b) { case SDL_CONTROLLER_BUTTON_DPAD_UP: return B_UP; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return B_DOWN; case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return B_LEFT; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return B_RIGHT; case SDL_CONTROLLER_BUTTON_B: return B_A; case SDL_CONTROLLER_BUTTON_A: return B_B; case SDL_CONTROLLER_BUTTON_Y: return B_X; case SDL_CONTROLLER_BUTTON_X: return B_Y; case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return B_L1; case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return B_R1; case SDL_CONTROLLER_BUTTON_BACK: return B_SEL; case SDL_CONTROLLER_BUTTON_START: return B_START; } return -1; }      /* the same as GROOVE-36 */
+static int gc_btn(int b) { if (ANDROID_) { if (b <= SDL_CONTROLLER_BUTTON_Y) { static const int m[] = { B_A, B_B, B_X, B_Y }; return b < 0 ? -1 : m[b]; } }      /* pads for Android have A at the bottom */
+    switch (b) { case SDL_CONTROLLER_BUTTON_DPAD_UP: return B_UP; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return B_DOWN; case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return B_LEFT; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return B_RIGHT; case SDL_CONTROLLER_BUTTON_B: return B_A; case SDL_CONTROLLER_BUTTON_A: return B_B; case SDL_CONTROLLER_BUTTON_Y: return B_X; case SDL_CONTROLLER_BUTTON_X: return B_Y; case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return B_L1; case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return B_R1; case SDL_CONTROLLER_BUTTON_BACK: return B_SEL; case SDL_CONTROLLER_BUTTON_START: return B_START; } return -1; }      /* the same as GROOVE-36 */
 static int js_btn(int b) { static const int m[] = { B_A, B_B, B_Y, B_X, B_L1, B_R1, B_L2, B_R2, B_UP, B_DOWN, B_LEFT, B_RIGHT, B_SEL, B_START }; return b >= 0 && b < 14 ? m[b] : -1; }
-static int key_btn(int k) { switch (k) { case SDLK_UP: return B_UP; case SDLK_DOWN: return B_DOWN; case SDLK_LEFT: return B_LEFT; case SDLK_RIGHT: return B_RIGHT; case SDLK_x: return B_A; case SDLK_z: return B_B; case SDLK_s: return B_X; case SDLK_a: return B_Y; case SDLK_q: return B_L1; case SDLK_w: return B_R1; case SDLK_1: return B_L2; case SDLK_2: return B_R2; case SDLK_BACKSPACE: return B_SEL; case SDLK_RETURN: return B_START; } return -1; }
+static int key_btn(int k) { switch (k) { case SDLK_UP: return B_UP; case SDLK_DOWN: return B_DOWN; case SDLK_LEFT: return B_LEFT; case SDLK_RIGHT: return B_RIGHT; case SDLK_x: return B_A; case SDLK_z: return B_B; case SDLK_s: return B_X; case SDLK_a: return B_Y; case SDLK_q: return B_L1; case SDLK_w: return B_R1; case SDLK_1: return B_L2; case SDLK_2: return B_R2; case SDLK_BACKSPACE: return B_SEL; case SDLK_RETURN: return ANDROID_ || tv ? B_A : B_START; case SDLK_SELECT: case SDLK_KP_ENTER: return B_A; case SDLK_AC_BACK: case SDLK_MENU: case SDLK_ESCAPE: return B_SEL; case SDLK_AUDIOPLAY: case SDLK_SPACE: return B_START; } return -1; }      /* the last few: a TV remote */
+
+/* fingers: a touch plays the square under it. Drag one finger: the left stick; two: the right stick */
+static struct { SDL_FingerID id; int on, used; float x0, y0, x, y; } fg[2];
+static void tap(float x, float y)
+{
+    const float t = amt(O_TUBE), dx = x / VW - .5f, dy = .5f - y / VH, k = (1 + (dx * dx + dy * dy) * .22f * t) * (1 + .02f * t), c = cell(); const int gx = floorf(dx * k * sw / sh / c + W * .5f), gy = floorf(dy * k / c + H * .5f);      /* the same bend as the picture has */
+    if (gx < 0 || gy < 0 || gx >= W || gy >= H) return; curx = gx; cury = gy; press(B_A); curt = 0;
+}
+static void finger(int what, SDL_FingerID id, float x, float y)      /* what: 0 down, 1 moved, 2 up */
+{
+    int f = -1; x *= VW; y *= VH; idle = 0; for (int i = 0; i < 2; i++) if (fg[i].on && fg[i].id == id) f = i;
+    if (what == 0) {
+        for (int i = 0; i < 2 && f < 0; i++) if (!fg[i].on) f = i; if (f < 0) return; fg[f].id = id; fg[f].on = 1; fg[f].used = 0; fg[f].x0 = fg[f].x = x; fg[f].y0 = fg[f].y = y;
+        if (menu) { fg[f].used = 1; const int m = menu_at(x, y); if (m >= 0) { row = m; press(B_A); } else if (x < box.x || y < box.y || x > box.x + box.w || y > box.y + box.h) { menu = 0; opts(1); } return; }
+        if (bar_t > .2f && y > VH - 76 && y < VH - 20) for (int i = 0; i < 5; i++) if (x >= bar_x(i) - 3 && x < bar_x(i) + 83) { fg[f].used = 1; bar_t = 5; if (i == 0) { menu = 1; row = 0; } else press(i == 1 ? B_Y : i == 2 ? B_R1 : i == 3 ? B_X : B_B); return; }
+        bar_t = 5; if (paused) press(B_START); else tap(x, y); return; }
+    if (f < 0) return; fg[f].x = x; fg[f].y = y;
+    if (what == 2) { fg[f].on = 0; if (fg[!f].on) fg[!f].used = 1; }      /* the finger that stays down does nothing more */
+    for (int i = 0; i < 4; i++) stick[i] = 0;
+    float dx = 0, dy = 0; int n = 0; for (int i = 0; i < 2; i++) if (fg[i].on && !fg[i].used) { dx += fg[i].x - fg[i].x0; dy += fg[i].y - fg[i].y0; n++; }
+    if (n) { bar_t = 5; stick[n * 2 - 2] = cl(dx / n / 110, -1, 1); stick[n * 2 - 1] = cl(dy / n / 110, -1, 1); }
+}
 static void events(void)
 {
     SDL_Event e; while (SDL_PollEvent(&e)) switch (e.type) {
-        case SDL_QUIT: quit = 1; break; case SDL_KEYDOWN: if (!e.key.repeat) button(key_btn(e.key.keysym.sym), 1); break; case SDL_KEYUP: button(key_btn(e.key.keysym.sym), 0); break;
-        case SDL_JOYDEVICEADDED: { const int i = e.jdevice.which; if (SDL_IsGameController(i)) { if (!gc && (gc = SDL_GameControllerOpen(i))) printf("controller: %s\n", SDL_GameControllerName(gc)); } else if (!js && (js = SDL_JoystickOpen(i))) printf("joystick without a mapping: %s, %d buttons\n", SDL_JoystickName(js), SDL_JoystickNumButtons(js)); break; }
+        case SDL_QUIT: quit = 1; break;
+        case SDL_WINDOWEVENT: if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) { int w, h, a = W, b = H; SDL_GL_GetDrawableSize(win, &w, &h); if (w > 0 && h > 0 && (w != sw || h != sh)) { sw = w; sh = h; printf("screen now %d x %d\n", sw, sh); targets(); grid_size(&w, &h); if (w != a || h != b) grid_new(); } } break;      /* the phone was turned, or the window changed shape */
+        case SDL_RENDER_DEVICE_RESET: printf("the graphics were thrown away: making them again\n"); gl_things(); break;
+        case SDL_APP_WILLENTERBACKGROUND: opts(1); memset(fg, 0, sizeof fg); memset(stick, 0, sizeof stick); break;
+        case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: if (touch_ui) finger(e.type == SDL_FINGERDOWN ? 0 : e.type == SDL_FINGERMOTION ? 1 : 2, e.tfinger.fingerId, e.tfinger.x, e.tfinger.y); break; case SDL_KEYDOWN: if (!e.key.repeat) button(key_btn(e.key.keysym.sym), 1); break; case SDL_KEYUP: button(key_btn(e.key.keysym.sym), 0); break;
+        case SDL_JOYDEVICEADDED: { const int i = e.jdevice.which; if (SDL_IsGameController(i)) { if ((ANDROID_ || !gc) && (gc = SDL_GameControllerOpen(i))) printf("controller: %s\n", SDL_GameControllerName(gc)); } else if (!js && (js = SDL_JoystickOpen(i))) printf("joystick without a mapping: %s, %d buttons\n", SDL_JoystickName(js), SDL_JoystickNumButtons(js)); break; }
         case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: button(gc_btn(e.cbutton.button), e.type == SDL_CONTROLLERBUTTONDOWN); break;
         case SDL_CONTROLLERAXISMOTION: { const float v = e.caxis.value / 32767.f; if (e.caxis.axis < 4) stick[e.caxis.axis] = v; else button(e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? B_L2 : B_R2, v > .4f); break; }
         case SDL_JOYBUTTONDOWN: case SDL_JOYBUTTONUP: if (!gc) button(js_btn(e.jbutton.button), e.type == SDL_JOYBUTTONDOWN); break;
@@ -242,7 +301,7 @@ static void step(float d)
     if (!on) { printf("sleep timer: goodnight\n"); quit = 1; }
     if (strcmp(ch, was)) { strcpy(was, ch); static const int pc[7] = { 9, 11, 0, 2, 4, 5, 7 }; int k = 0; for (const char *q = ch; *q && k < 4; q++) if (*q >= 'A' && *q <= 'G') chd[k++] = (pc[*q - 'A'] + (q[1] == '#')) / 12.f; }
     static int waspos; if (pos != waspos) { waspos = pos; if (!paused && !frozen) tock(); }
-    said_t -= d; curt -= d; menu_in += ((menu ? 1 : 0) - menu_in) * cl(d * 8, 0, 1); if (paused) return;
+    said_t -= d; curt -= d; if (!fg[0].on) bar_t -= d; menu_in += ((menu ? 1 : 0) - menu_in) * cl(d * 8, 0, 1); if (paused) return;
     for (int i = 0; i < n; i++) { const float c = colour(); if (e[i].t == T_SYN2) hit(cl((e[i].note - 48) / 40.f, 0, .999f) * W, ri(H), c, 2); else if (e[i].t == T_SYN1) { bass = 1; const int x = ri(W), y = ri(H); for (int k = 0; k < 4; k++) hit(x + k % 2, y + k / 2, c, 0); } else for (int k = 0; k < 3; k++) hit(ri(W), ri(H), c + .15f, 0); }
     clean += ((O[O_MOOD].v == 5) - clean) * cl(d * .8f, 0, 1); soft_ += ((O[O_MOOD].v == 6) - soft_) * cl(d * .8f, 0, 1); if (clean < .012f && O[O_MOOD].v != 5) clean = 0; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); for (int i = 0; i < 6; i++) if (!lnon[i]) ln[i][2] *= expf(-d * 9); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mh[O[O_MOOD].v] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
     if (!frozen && (life += dd * (1 + L[1] * (L[1] > 0 ? 1.6f : .75f))) > slow[O[O_MOOD].v]) { life = 0; live(); }
@@ -252,12 +311,17 @@ static void step(float d)
 
 int main(int argc, char **argv)
 {
-    int windowed = 0, frames = 0; const char *shot = 0; for (int i = 1; i < argc; i++) { if (!strcmp(argv[i], "--window")) windowed = 1; if (!strcmp(argv[i], "--shot") && i + 2 < argc) frames = atoi(argv[++i]), shot = argv[++i]; }      /* --shot N FILE: a picture after N frames, for testing */
+    int windowed = ANDROID_, frames = 0; O[O_GRID].v = ANDROID_; const char *shot = 0; for (int i = 1; i < argc; i++) { if (!strcmp(argv[i], "--window")) windowed = 1; if (!strcmp(argv[i], "--phone")) touch_ui = 1; if (!strcmp(argv[i], "--tv")) tv = 1; if (!strcmp(argv[i], "--size") && i + 1 < argc) sscanf(argv[++i], "%dx%d", &sw, &sh); if (!strcmp(argv[i], "--shot") && i + 2 < argc) frames = atoi(argv[++i]), shot = argv[++i]; }      /* for testing: --shot N FILE, a picture after N frames; --size 1080x2400; --phone or --tv, to act like one */
+#ifdef __ANDROID__
+    if (SDL_AndroidGetInternalStoragePath() && !chdir(SDL_AndroidGetInternalStoragePath())) freopen("log.txt", "w", stdout); tv = SDL_IsAndroidTV(); touch_ui = !tv;
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1"); SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+#endif
+    if (touch_ui) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
     setvbuf(stdout, 0, _IOLBF, 0); printf("Living Grid %s\n", VERSION); srand(getenv("SEED") ? atoi(getenv("SEED")) : time(0)); opts(0); for (int i = 0; i < O_COUNT; i++) { char k[32]; snprintf(k, sizeof k, "GRID_%s", O[i].key); if (getenv(k)) O[i].v = abs(atoi(getenv(k))) % O[i].n; }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) { printf("SDL: %s\n", SDL_GetError()); return 1; }
     if (!gl_init(windowed)) return 1;
     audio_lock = lock; amb_heard = heard; project_new(); eng_init(); PJ.g[G_AMB] = 1; PJ.g[G_ADRUM] = 0; PJ.g[G_APACE] = 1; PJ.g[G_ASLEEP] = 0; PJ.g[G_AMOOD] = O[O_MOOD].v; root = ri(12); PJ.g[G_ROOT] = root; amb_new(rand()); eng_play(0); grid_new();
-    SDL_AudioSpec want = { .freq = SR, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024, .callback = audio_cb }, got; adev = SDL_OpenAudioDevice(0, 0, &want, &got, 0); if (!adev) { printf("sound: %s\n", SDL_GetError()); say("NO SOUND DEVICE"); } else { a_len = got.samples; printf("sound: %d Hz, buffer %d, %s\n", got.freq, a_len, SDL_GetCurrentAudioDriver()); SDL_PauseAudioDevice(adev, 0); say("SELECT: MENU   STICKS: BEND IT"); said_t = 6; }
+    SDL_AudioSpec want = { .freq = SR, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024, .callback = audio_cb }, got; adev = SDL_OpenAudioDevice(0, 0, &want, &got, 0); if (!adev) { printf("sound: %s\n", SDL_GetError()); say("NO SOUND DEVICE"); } else { a_len = got.samples; printf("sound: %d Hz, buffer %d, %s\n", got.freq, a_len, SDL_GetCurrentAudioDriver()); SDL_PauseAudioDevice(adev, 0); say(touch_ui ? "TOUCH A SQUARE. DRAG TO BEND THE SOUND" : tv ? "BACK: MENU   OK: PLAY A SQUARE" : "SELECT: MENU   STICKS: BEND IT"); said_t = bar_t = 6; if (!touch_ui) bar_t = 0; }
     Uint64 last = SDL_GetPerformanceCounter(); const double fr = SDL_GetPerformanceFrequency(); float since = 0; int nf = 0, warm = 0;
     while (!quit) {
         events(); const Uint64 now = SDL_GetPerformanceCounter(); const double real = (now - last) / fr; last = now; const float d = cl(real, .001f, .1f);

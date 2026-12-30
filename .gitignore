@@ -2,3 +2,4 @@ living-grid-pc
 log.txt
 settings.txt
 *.o
+build/

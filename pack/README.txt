@@ -1,4 +1,4 @@
-LIVING GRID (working title), first R36S test
+LIVING GRID (working title) 0.2 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 

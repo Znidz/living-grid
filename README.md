@@ -2,9 +2,24 @@
 
 (working title)
 
-Ambient music that writes itself, with a grid of 64 squares that live and die to it, a bit like Conway's Game of Life. Leave it running, or bend the sound and picture with the sticks and buttons. For the R36S handheld (Knulli) first, with Android planned.
+Ambient music that writes itself, with a grid of 64 squares that live and die to it, a bit like Conway's Game of Life. Leave it running, or bend the sound and picture with the sticks and buttons. For Android phones, tablets and TVs, and for the R36S handheld (Knulli).
 
-**State:** version 0.1, a first test. It runs on a PC and on an emulated ARM processor. It has not been tried on a real R36S yet.
+**State:** version 0.2, an early test. It has been tried on a PC, on an emulated phone and TV, and on an emulated ARM processor, but not yet on a real phone, TV or R36S.
+
+**Download:** the [Releases page](https://github.com/Znidz/living-grid/releases) has the Android app and the R36S zip.
+
+## Install on Android
+
+Download `Living-Grid-Android.apk` on the device and open it. Android asks once to allow installs from your browser. It needs Android 7 or later. The grid fits itself to the screen, whether that is an upright phone, a sideways phone or a big TV.
+
+| | Phone or tablet | TV remote |
+| --- | --- | --- |
+| Play a square | Touch it | Arrows, then OK |
+| Tone and activity | Drag one finger | Left stick of a game controller |
+| Speed and space | Drag two fingers | Right stick of a game controller |
+| Menu | Touch, then MENU | Back |
+
+To leave, use Home, or QUIT in the menu.
 
 ## Install on the R36S
 
@@ -20,6 +35,7 @@ The buttons are listed in [pack/README.txt](pack/README.txt). SELECT > SPEED TES
 | --- | --- |
 | `src/main.c`, `src/shaders.h` | The program: squares, looks, effects, menu, buttons |
 | `src/engine/` | GROOVE-36's Ambient engine with small changes. `still.c` adds the Pacific and Tapes moods |
+| `android/` | The Android app: a thin layer round the same program. GitHub builds it and tries it in an emulated phone and TV |
 | `pack/` | What goes in the zip besides the program |
 | `preview/` | The browser version. Open `preview/index.html` |
 | `earlier/`, `preview/earlier-scenes/` | Ideas that were tried and set aside |
@@ -31,6 +47,7 @@ On Linux, with `pip install ziglang` and the SDL2 and GLES2 development packages
     ./build.sh            # the R36S zip
     ./build.sh pc         # a version for this computer: ./living-grid-pc --window
     ./preview/build.sh    # preview/index.html
+    android/build.sh      # the Android app; needs the Android SDK and NDK
 
 ## Licence
 

@@ -31,7 +31,7 @@ static const char *FS_BRIGHT = HEAD "uniform sampler2D cur;\nvec3 C(vec2 p){retu
 "void main(){vec3 c=(C(v+px*vec2(-1.,-1.))+C(v+px*vec2(1.,-1.))+C(v+px*vec2(-1.,1.))+C(v+px))*.25;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.12,.6,m),1.);}";
 static const char *FS_BLUR = HEAD "uniform sampler2D cur;\n"
 "void main(){vec3 c=texture2D(cur,v).rgb*.227+(texture2D(cur,v+px*1.385).rgb+texture2D(cur,v-px*1.385).rgb)*.316+(texture2D(cur,v+px*3.231).rgb+texture2D(cur,v-px*3.231).rgb)*.0703;gl_FragColor=vec4(c,1.);}";
-/* fx: bloom, trails, rainbow, scanlines. tube, noise: the rest of the old television. TRAILS, RAINBOW, TUBE and NOISE are only compiled in when used. */
+/* fx: bloom, trails, rainbow, scanlines. px: how big a dot of the old screen is, and how many scanlines there are. tube, noise: the rest of the old television. TRAILS, RAINBOW, TUBE and NOISE are only compiled in when used. */
 static const char *FS_MIX = HEAD "uniform sampler2D cur,trail,glow,sky; uniform vec4 fx; uniform float tube,noise; \n"
 "vec3 S(vec2 u){vec3 c=texture2D(cur,u).rgb;\n#ifdef TRAILS\n float m=max(c.r,max(c.g,c.b));c=max(c,texture2D(trail,u).rgb*fx.y*(1.-.5*m));\n#endif\n return c;}\n"
 "void main(){vec2 d=v-.5,u=.5+d;float r=dot(d,d);\n"
@@ -44,9 +44,9 @@ static const char *FS_MIX = HEAD "uniform sampler2D cur,trail,glow,sky; uniform 
 " vec3 ky=texture2D(sky,u).rgb*1.12*(.25+.75*min(lit,1.));float mm=max(c.r,max(c.g,c.b)),mk=smoothstep(.05,.62,mm);c=mix(c,mix(ky,min(c/max(mm,.02)*(.80+.25*mm),1.),mk),tone.x);\n"
 "#endif\n"
 " float l=.5+.5*cos(6.2832*v.y*px.y);c*=(1.-fx.w*.55*(1.-l))*(1.+.22*fx.w);\n"
-"#ifdef TUBE\n float x=mod(gl_FragCoord.x,3.);c*=mix(vec3(1.),vec3(x<1.?1.25:.85,x>=1.&&x<2.?1.25:.85,x>=2.?1.25:.85),.55*tube);vec2 e=smoothstep(vec2(0.),vec2(.012),u)*smoothstep(vec2(0.),vec2(.012),1.-u);c*=e.x*e.y*(1.-r*.9);\n#endif\n"
+"#ifdef TUBE\n float x=mod(floor(gl_FragCoord.x/px.x),3.);c*=mix(vec3(1.),vec3(x<1.?1.25:.85,x>=1.&&x<2.?1.25:.85,x>=2.?1.25:.85),.55*tube);vec2 e=smoothstep(vec2(0.),vec2(.012),u)*smoothstep(vec2(0.),vec2(.012),1.-u);c*=e.x*e.y*(1.-r*.9);\n#endif\n"
 " c*=step(max(abs(u.x-.5),abs(u.y-.5)),.5);\n"
-"#ifdef NOISE\n vec2 z=floor(gl_FragCoord.xy*.5);float y=dot(c,vec3(.33));c+=(hash(z+vec2(tk*1.7,tk*3.1))-.42)*(.07+.22*y)*noise;c=mix(c,floor(c*7.+hash(z*1.3+7.))/7.,.5*noise);c*=1.-.10*noise*smoothstep(.25,.0,abs(fract(v.y+t*.06)-.5));\n#endif\n"
+"#ifdef NOISE\n vec2 z=floor(gl_FragCoord.xy*.5/px.x);float y=dot(c,vec3(.33));c+=(hash(z+vec2(tk*1.7,tk*3.1))-.42)*(.07+.22*y)*noise;c=mix(c,floor(c*7.+hash(z*1.3+7.))/7.,.5*noise);c*=1.-.10*noise*smoothstep(.25,.0,abs(fract(v.y+t*.06)-.5));\n#endif\n"
 " gl_FragColor=vec4(c,1.);}";
 static const char *VS_TXT = "attribute vec4 p; varying vec2 v; void main(){ v=p.zw; gl_Position=vec4(p.x*2.0-1.0,1.0-p.y*2.0,0.0,1.0); }";
-static const char *FS_TXT = "precision mediump float; varying vec2 v; uniform sampler2D cur; uniform vec4 col; void main(){ float a=v.x<0.0?1.0:texture2D(cur,v).r; gl_FragColor=vec4(col.rgb,col.a*a); }";
+static const char *FS_TXT = "precision mediump float; varying vec2 v; uniform sampler2D cur; uniform vec4 col; void main(){ float a=v.x<0.0?1.0:smoothstep(.25,.75,texture2D(cur,v).r); gl_FragColor=vec4(col.rgb,col.a*a); }";
