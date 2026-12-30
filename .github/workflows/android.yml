@@ -68,4 +68,6 @@ jobs:
         with: { name: Living-Grid-Android }
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" Living-Grid-Android.apk Living-Grid-R36S.zip --verify-tag --title "Living Grid ${GITHUB_REF_NAME#v} for Android and the R36S" --notes-file docs/release-notes.md
+        run: |  # the release may have been made by hand already: then only add the files
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Living Grid ${GITHUB_REF_NAME#v} for Android and the R36S" --notes-file docs/release-notes.md
+          gh release upload "$GITHUB_REF_NAME" Living-Grid-Android.apk Living-Grid-R36S.zip --clobber
