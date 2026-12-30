@@ -110,7 +110,7 @@ static void tock(void)
 GLF(X)
 #undef X
 static SDL_Window *win; static SDL_GLContext ctx; static float VW = 640, VH = 480; static int unit = 1;      /* text is laid out on a sheet of VW x VH, which has the shape of the screen. unit: how many pixels make one dot of the old screen */
-enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_txt, t_cells, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too */
+enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, t_cells, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too, 3 (big screens only) the finished picture at half size as well */
 static GLuint shader(GLenum k, const char *def, const char *src) { const char *s[2] = { def, src }; GLuint h = gCreateShader(k); gShaderSource(h, 2, s, 0); gCompileShader(h); GLint ok; gGetShaderiv(h, GL_COMPILE_STATUS, &ok); if (!ok) { char l[900]; gGetShaderInfoLog(h, 900, 0, l); printf("shader: %s\n", l); } return h; }
 static GLuint prog(const char *vs, const char *def, const char *fs)
 {
@@ -125,7 +125,7 @@ static GLuint texture(int w, int h, GLenum f, const void *d, int q)
 static void targets(void)
 {
     /* the short side of each picture. On big screens the soft ones stay small: they look the same, and it is far less work */
-    const int m = sw < sh ? sw : sh, q = (m > 1080 ? 1080 : m) / (quality ? 2 : 1), t = m / 2 > 360 ? 360 : m / 2, g = m / 4 > 135 ? 135 : m / 4, side[NFB] = { q, t, t, g, g, g }; int sz[NFB][2]; for (int i = 0; i < NFB; i++) { sz[i][0] = (float)sw * side[i] / m + .5f; sz[i][1] = (float)sh * side[i] / m + .5f; }
+    const int m = sw < sh ? sw : sh, q = (m > 1080 ? 1080 : m) / (quality ? 2 : 1), t = m / 2 > 360 ? 360 : m / 2, g = m / 4 > 135 ? 135 : m / 4, side[NFB] = { q, t, t, g, g, g, quality > 2 ? m / 2 : 16 }; int sz[NFB][2]; for (int i = 0; i < NFB; i++) { sz[i][0] = (float)sw * side[i] / m + .5f; sz[i][1] = (float)sh * side[i] / m + .5f; }
     const float k = fminf(sw / 440.f, sh / 480.f); VW = sw / k; VH = sh / k; unit = m / 480.f + .5f; if (unit < 1) unit = 1; gActiveTexture(GL_TEXTURE0);
     for (int i = 0; i < NFB; i++) { if (fb[i].t) { gDeleteFramebuffers(1, &fb[i].f); gDeleteTextures(1, &fb[i].t); } fb[i].w = sz[i][0]; fb[i].h = sz[i][1]; fb[i].t = texture(fb[i].w, fb[i].h, GL_RGBA, 0, GL_LINEAR); gGenFramebuffers(1, &fb[i].f); gBindFramebuffer(GL_FRAMEBUFFER, fb[i].f); gFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fb[i].t, 0);
         if (gCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) printf("framebuffer %d incomplete\n", i); gClear(GL_COLOR_BUFFER_BIT); }
@@ -150,7 +150,7 @@ static void gl_things(void)                                    /* everything we 
     gPixelStorei(GL_UNPACK_ALIGNMENT, 1); gClearColor(0, 0, 0, 1); gEnableVertexAttribArray(0);
     static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST);
     for (int i = 0; i < 2; i++) p_look[i] = prog(VS, "", FS_LOOK[i]); p_trail = prog(VS, "", FS_TRAIL); p_bright = prog(VS, "", FS_BRIGHT); p_blur = prog(VS, "", FS_BLUR); p_txt = prog(VS_TXT, "", FS_TXT);
-    p_sky = prog(VS, "", FS_SKY);
+    p_sky = prog(VS, "", FS_SKY); p_copy = prog(VS, "", FS_COPY);
     targets();
 }
 static GLuint mixer(int i) { if (!p_mix[i]) { char d[120]; snprintf(d, sizeof d, "%s%s%s%s%s", i & 1 ? "#define TRAILS\n" : "", i & 2 ? "#define RAINBOW\n" : "", i & 4 ? "#define TUBE\n" : "", i & 8 ? "#define NOISE\n" : "", i & 16 ? "#define SKY\n" : ""); p_mix[i] = prog(VS, d, FS_MIX); } return p_mix[i]; }      /* made when first needed */
@@ -203,8 +203,8 @@ static void draw(float d)
     if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - clean), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
     if (O[O_BLOOM].v) { p = p_bright; use(p, F_G0); bind(0, fb[src].t); gUniform2f(U(p, "px"), 1.f / fb[src].w, 1.f / fb[src].h); quad(); p = p_blur; for (int k = 0; k < (quality > 1 ? 1 : 2); k++) { use(p, F_G1); bind(0, fb[F_G0].t); gUniform2f(U(p, "px"), (1.f + k) / fb[F_G0].w, 0); quad(); use(p, F_G0); bind(0, fb[F_G1].t); gUniform2f(U(p, "px"), 0, (1.f + k) / fb[F_G0].h); quad(); } }
     const int sky = clean > .01f; if (sky) { use(p_sky, F_SKY); quad(); }
-    const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * clean); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); use(p, -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), unit, (float)sh / (3 * unit)); if (ANDROID_ || tv) gViewport(2 * unit * sinf(T / 61), 2 * unit * cosf(T / 83), sw, sh);      /* on phones and TVs the picture creeps a few pixels about, so nothing burns in */
-    gUniform4f(U(p, "fx"), amt(O_BLOOM) * 1.3f * (1 - .5f * clean) * bg, amt(O_TRAIL) * (1 - .4f * clean) * (1 - .45f * bk + 1.1f * bk * bt), rb * (1 - .3f * bk + 1.2f * bk * bt), amt(O_SCAN)); gUniform1f(U(p, "tube"), amt(O_TUBE)); gUniform1f(U(p, "noise"), amt(O_NOISE) * (1 - .4f * clean)); quad(); gViewport(0, 0, sw, sh); words();
+    const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * clean); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); const int half = quality > 2, un = half && unit > 1 ? unit / 2 : unit, ow = half ? fb[F_OUT].w : sw, oh = half ? fb[F_OUT].h : sh; use(p, half ? F_OUT : -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), un, (float)oh / (3 * un)); if (ANDROID_ || tv) gViewport(2 * un * sinf(T / 61), 2 * un * cosf(T / 83), ow, oh);      /* on phones and TVs the picture creeps a few pixels about, so nothing burns in */
+    gUniform4f(U(p, "fx"), amt(O_BLOOM) * 1.3f * (1 - .5f * clean) * bg, amt(O_TRAIL) * (1 - .4f * clean) * (1 - .45f * bk + 1.1f * bk * bt), rb * (1 - .3f * bk + 1.2f * bk * bt), amt(O_SCAN)); gUniform1f(U(p, "tube"), amt(O_TUBE)); gUniform1f(U(p, "noise"), amt(O_NOISE) * (1 - .4f * clean)); quad(); if (half) { use(p_copy, -1); bind(0, fb[F_OUT].t); quad(); } gViewport(0, 0, sw, sh); words();
 }
 
 /* ---------------------------------------------------------------- buttons */
@@ -320,7 +320,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, 0, _IOLBF, 0); printf("Living Grid %s\n", VERSION); srand(getenv("SEED") ? atoi(getenv("SEED")) : time(0)); opts(0); for (int i = 0; i < O_COUNT; i++) { char k[32]; snprintf(k, sizeof k, "GRID_%s", O[i].key); if (getenv(k)) O[i].v = abs(atoi(getenv(k))) % O[i].n; }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) { printf("SDL: %s\n", SDL_GetError()); return 1; }
     if (!gl_init(windowed)) return 1;
-    audio_lock = lock; amb_heard = heard; project_new(); eng_init(); PJ.g[G_AMB] = 1; PJ.g[G_ADRUM] = 0; PJ.g[G_APACE] = 1; PJ.g[G_ASLEEP] = 0; PJ.g[G_AMOOD] = O[O_MOOD].v; root = ri(12); PJ.g[G_ROOT] = root; amb_new(rand()); eng_play(0); grid_new();
+    audio_lock = lock; amb_heard = heard; project_new(); eng_init(); PJ.g[G_AMB] = 1; PJ.g[G_ADRUM] = 0; PJ.g[G_APACE] = 1; PJ.g[G_ASLEEP] = 0; PJ.g[G_AMOOD] = O[O_MOOD].v; root = ri(12); PJ.g[G_ROOT] = root; amb_new(rand()); eng_play(0); grid_new(); if (getenv("QUALITY")) { quality = atoi(getenv("QUALITY")); targets(); }
     SDL_AudioSpec want = { .freq = SR, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024, .callback = audio_cb }, got; adev = SDL_OpenAudioDevice(0, 0, &want, &got, 0); if (!adev) { printf("sound: %s\n", SDL_GetError()); say("NO SOUND DEVICE"); } else { a_len = got.samples; printf("sound: %d Hz, buffer %d, %s\n", got.freq, a_len, SDL_GetCurrentAudioDriver()); SDL_PauseAudioDevice(adev, 0); say(touch_ui ? "TOUCH A SQUARE. DRAG TO BEND THE SOUND" : tv ? "BACK: MENU   OK: PLAY A SQUARE" : "SELECT: MENU   STICKS: BEND IT"); said_t = bar_t = 6; if (!touch_ui) bar_t = 0; }
     Uint64 last = SDL_GetPerformanceCounter(); const double fr = SDL_GetPerformanceFrequency(); float since = 0; int nf = 0, warm = 0;
     while (!quit) {
@@ -330,7 +330,7 @@ int main(int argc, char **argv)
         if (shot && ++nf == frames) { unsigned char *b = malloc(sw * sh * 4); gReadPixels(0, 0, sw, sh, GL_RGBA, GL_UNSIGNED_BYTE, b); FILE *f = fopen(shot, "wb"); if (f) { fprintf(f, "P6 %d %d 255\n", sw, sh); for (int y = sh - 1; y >= 0; y--) for (int x = 0; x < sw; x++) fwrite(b + (y * sw + x) * 4, 1, 3, f); fclose(f); } free(b); quit = 1; }
         SDL_GL_SwapWindow(win);
         if (test >= 0) { if ((test_t += real) > 5) test_step(); }
-        else { slow_for = real > .022 ? slow_for + real : slow_for > 0 ? slow_for - real * .5f : 0; if (warm > 120 && slow_for > 4 && quality < 2) { log_line("too slow"); quality++; slow_for = 0; targets(); } if (since > (warm < 4000 ? 10 : 120)) { since = 0; log_line("running"); } }      /* often at first, then every two minutes, so the card is not kept busy */
+        else { slow_for = real > .022 ? slow_for + real : slow_for > 0 ? slow_for - real * .5f : 0; if (warm > 120 && slow_for > 4 && quality < ((sw < sh ? sw : sh) > 600 ? 3 : 2)) { log_line("too slow"); quality++; slow_for = 0; targets(); } if (since > (warm < 4000 ? 10 : 120)) { since = 0; log_line("running"); } }      /* often at first, then every two minutes, so the card is not kept busy */
     }
     if (!shot) opts(1); log_line("at the end"); volto = 0; if (adev && !shot) SDL_Delay(350); if (adev) SDL_CloseAudioDevice(adev); SDL_Quit(); return 0;
 }

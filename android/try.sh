@@ -13,9 +13,21 @@ if [ "$K" = tv ]; then
 else
   adb shell input tap $((W/2)) $((H/3)); sleep 1; snap 2; adb shell input swipe $((W/2)) $((H/2)) $((W*9/10)) $((H/3)) 1500; snap 3
   adb shell input tap $((W/10)) $((H*95/100)); sleep 2; snap 4; adb shell input tap $((W/2)) $((H/50)); sleep 1
-  adb shell settings put system user_rotation 1; sleep 6; snap 5; adb shell settings put system user_rotation 0; sleep 4
+  adb shell cmd window user-rotation lock 1; sleep 8; snap 5; adb shell dumpsys window displays | grep -E "mRotation|mLastOrientation|mUserRotation" | head -5; adb shell cmd window user-rotation lock 0; sleep 4
 fi
 key HOME; sleep 3; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; snap 6
 echo "--- its own log"; adb shell run-as $P cat files/log.txt; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
+python3 - $K <<'P'                                              # the pictures, small, into the log
+import glob,base64,io,sys,subprocess
+try: from PIL import Image
+except ImportError: subprocess.run('pip3 install -q --break-system-packages pillow',shell=True); from PIL import Image
+o=Image.new('RGB',(1500,1010),(60,60,60)); x=y=0
+for f in sorted(glob.glob('shots/'+sys.argv[1]+'-*.png')):
+    i=Image.open(f).convert('RGB'); i.thumbnail((490,500) if i.width>i.height else (230,500))
+    if x+i.width>1500: x=0; y+=505
+    o.paste(i,(x,y)); x+=i.width+8
+b=io.BytesIO(); o.save(b,'JPEG',quality=70); s=base64.b64encode(b.getvalue()).decode()
+for i in range(0,len(s),4000): print('PIC',s[i:i+4000])
+P
 adb shell pidof $P > /dev/null && echo "$K: still running" || { echo "$K: NOT RUNNING"; exit 1; }
