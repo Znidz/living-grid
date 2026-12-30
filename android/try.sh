@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tries the app in the emulator that is running: starts it, touches it (or, on a television, presses the remote), turns the screen, leaves and
 # comes back. Pictures go to shots/. Fails if the app is not running at the end.   android/try.sh phone|tv
-K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots
+K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone
 snap() { adb exec-out screencap -p > "shots/$K-$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent $k; sleep .6; done; }
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system accelerometer_rotation 0
@@ -30,4 +30,5 @@ for f in sorted(glob.glob('shots/'+sys.argv[1]+'-*.png')):
 b=io.BytesIO(); o.save(b,'JPEG',quality=70); s=base64.b64encode(b.getvalue()).decode()
 for i in range(0,len(s),4000): print('PIC',s[i:i+4000])
 P
+[ "$(adb get-state 2> /dev/null)" = device ] || { echo "$K: the emulator itself is gone"; touch shots/gone; exit 1; }
 adb shell pidof $P > /dev/null && echo "$K: still running" || { echo "$K: NOT RUNNING"; exit 1; }
