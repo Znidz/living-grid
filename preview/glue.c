@@ -3,6 +3,7 @@
 #include "song.h"
 #include "dsp.h"
 #include "still.h"
+#include "../src/moods.h"
 #include <string.h>
 void eng_voice(int t, int note, int vel, int gate, int slide);
 static float out[2 * 4096]; static int ev[4 * 64]; static int nev;
@@ -16,6 +17,8 @@ X(events) int *events(void) { return ev; }
 X(count) int count(void) { return nev; }
 X(setg) void setg(int k, int v) { static const int m[] = { G_AMOOD, G_ABUSY, G_FREEZE, G_SHIMMER, G_ROOT, G_DLEVEL, G_APACE, G_BPM }; PJ.g[m[k]] = v; }
 X(stick) void stick(float cx, float sx, float sy) { EV.cx = cx; EV.sx = sx; EV.sy = sy; }
+static float now_[K_N];
+X(look) float *look(int mood, float k) { look_step(now_, mood, k); return now_; }
 X(piece) void piece(int s) { amb_new(s); }
 X(play) void play(int note, int vel) { amb_play(note, vel); }
 X(chordname) char *chordname(void) { return amb_chord; }

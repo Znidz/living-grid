@@ -1,4 +1,4 @@
-LIVING GRID (working title) 0.2 for the R36S
+LIVING GRID (working title) 0.3 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 
@@ -12,7 +12,8 @@ Left stick       darker or brighter, sparser or busier
 Right stick      slower or faster, dry or spacious
 D-pad, A         move to a square and play it
 X                a new piece, in a new key
-Y                next mood: Calm, Dark, Space, Rain, Machine, Pacific, Tapes
+Y                next mood: Calm, Dark, Space, Rain, Machine, Pacific, Tapes, 8-Bit,
+                 New Age, Dub, Gamelan, Night Drive, Lost Broadcast, Jungle Dawn, Deep Sea
 B                freeze
 L1, R1           Tiles or Sprites
 L2, R2           the music lights the squares, or the squares play the notes

@@ -7,7 +7,7 @@
 #include "engine.h"
 #include "oldskool.h"
 #include "dsp.h"
-#include "still.h"                                             /* moods 5 and 6 (Living Grid) */
+#include "still.h"                                             /* moods 5 and up (Living Grid) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

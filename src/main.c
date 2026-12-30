@@ -1,6 +1,6 @@
 /* LIVING GRID (working title): squares that live and die to ambient music that makes itself. GPL-3.0-or-later.
  *
- *   src/engine/   GROOVE-36's sound engine, plus two moods of its own (still.c). build.sh compiles evolve.c so that every note it plays also comes through grid_voice() here.
+ *   src/engine/   GROOVE-36's sound engine, plus ten moods of its own (still.c, more.h) (still.c). build.sh compiles evolve.c so that every note it plays also comes through grid_voice() here.
  *   src/shaders.h the looks and the effects
  *   src/main.c    the squares, the buttons, the menu and the log
  *
@@ -16,7 +16,8 @@
 #include "engine/still.h"
 #include "font_data.h"
 #include "shaders.h"
-#define VERSION "0.2"
+#include "moods.h"
+#define VERSION "0.3"
 #include <unistd.h>
 #ifdef __ANDROID__
 #define ANDROID_ 1
@@ -29,9 +30,9 @@ static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
 enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_LINES, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_QUIT = O_COUNT + !ANDROID_, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
-static const char *const n_look[] = { "TILES", "SPRITES" }, *const n_mood[] = { "CALM", "DARK", "SPACE", "RAIN", "MACHINE", "PACIFIC", "TAPES" }, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_often[] = { "OFF", "NOW AND THEN", "SOMETIMES", "OFTEN" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
+static const char *const n_look[] = { "TILES", "SPRITES" }, *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_often[] = { "OFF", "NOW AND THEN", "SOMETIMES", "OFTEN" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
-    { "look", "LOOK", n_look, 2, 0 }, { "mood", "MOOD", n_mood, 7, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 0 },
+    { "look", "LOOK", n_look, 2, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 0 },
     { "bloom", "BLOOM", n_amt, 4, 2 }, { "trails", "TRAILS", n_amt, 4, 2 }, { "rainbow", "RAINBOW", n_amt, 4, 2 }, { "scanlines", "SCANLINES", n_amt, 4, 2 }, { "tube", "CRT TUBE", n_amt, 4, 2 }, { "noise", "NOISE", n_amt, 4, 2 }, { "lines", "LINES", n_often, 4, 2 }, { "heartbeat", "HEARTBEAT", n_amt, 4, 2 },
     { "wander", "CHANGE BY ITSELF", n_on, 2, 1 }, { "sleep", "SLEEP TIMER", n_sleep, 4, 0 } };
 static float amt(int o) { static const float a[4] = { 0, .4f, .75f, 1.1f }; return a[O[o].v]; }
@@ -154,7 +155,7 @@ static void gl_things(void)                                    /* everything we 
     targets();
 }
 static GLuint mixer(int i) { if (!p_mix[i]) { char d[120]; snprintf(d, sizeof d, "%s%s%s%s%s", i & 1 ? "#define TRAILS\n" : "", i & 2 ? "#define RAINBOW\n" : "", i & 4 ? "#define TUBE\n" : "", i & 8 ? "#define NOISE\n" : "", i & 16 ? "#define SKY\n" : ""); p_mix[i] = prog(VS, d, FS_MIX); } return p_mix[i]; }      /* made when first needed */
-static float clean, soft_;                                     /* 0..1: how far into the look of PACIFIC (blue, white, very little old television) or TAPES (muted colours) */
+static float now_[K_N]; static struct Rip { float x, y, r; } rip[4]; static int nrip;      /* the look of the mood, on its way from one to the next (moods.h) */
 static double T; static float hue = .08f, bass, lit = .9f, menu_in;
 static GLint U(GLuint p, const char *n)                       /* asking the driver where a setting lives is slow, so ask once */
 {
@@ -163,7 +164,8 @@ static GLint U(GLuint p, const char *n)                       /* asking the driv
 static void use(GLuint p, int to)
 {
     gBindFramebuffer(GL_FRAMEBUFFER, to < 0 ? 0 : fb[to].f); gViewport(0, 0, to < 0 ? sw : fb[to].w, to < 0 ? sh : fb[to].h); gClear(GL_COLOR_BUFFER_BIT); gUseProgram(p);
-    const float a = (float)sw / sh; gUniform1f(U(p, "t"), fmod(T, 3600)); gUniform1f(U(p, "asp"), a); gUniform1f(U(p, "h"), hue - floorf(hue)); gUniform1f(U(p, "lit"), lit * (1 - .55f * menu_in)); gUniform1f(U(p, "space"), cl(R[1], -.5f, 1)); gUniform1f(U(p, "bass"), bass); gUniform2f(U(p, "dim"), W, H); gUniform2f(U(p, "tone"), clean, soft_);
+    const float a = (float)sw / sh; gUniform1f(U(p, "t"), fmod(T, 3600)); gUniform1f(U(p, "asp"), a); gUniform1f(U(p, "h"), hue - floorf(hue)); gUniform1f(U(p, "lit"), lit * (1 - .55f * menu_in)); gUniform1f(U(p, "space"), cl(R[1], -.5f, 1)); gUniform1f(U(p, "bass"), bass); gUniform2f(U(p, "dim"), W, H); const float *k = now_; gUniform2f(U(p, "tone"), k[K_CLEAN], k[K_SOFT]); gUniform4f(U(p, "form"), k[K_BIT], k[K_CRYS], k[K_NEON], k[K_JELLY]); gUniform3f(U(p, "air"), k[K_SKY], k[K_SUN], k[K_WOB]); gUniform1f(U(p, "own"), k[K_OWN]);
+    static const char *const cn[6] = { "c0", "c1", "c2", "s0", "s1", "s2" }; for (int i = 0; i < 6; i++) { const float *c = k + (i < 3 ? K_C0 + 3 * i : K_S0 + 3 * i - 9); if (i < 3 || p == p_sky) gUniform3f(U(p, cn[i]), c[0], c[1], c[2]); }
 }
 static void bind(int u, GLuint t) { gActiveTexture(GL_TEXTURE0 + u); gBindTexture(GL_TEXTURE_2D, t); }
 static void quad(void) { static const float q[] = { 0, 0, 1, 0, 0, 1, 1, 1 }; gVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, q); gDrawArrays(GL_TRIANGLE_STRIP, 0, 4); }
@@ -200,11 +202,11 @@ static void draw(float d)
     bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); GLuint p = p_look[O[O_LOOK].v]; use(p, F_SCENE); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); gUniform4fv(U(p, "ln"), 6, ln[0]); quad();
     int src = F_SCENE; const int trails = O[O_TRAIL].v > 0;
     const float bk = beatk[O[O_BEAT].v], bg = 1 - .5f * bk + 1.7f * bk * bt;      /* dims between beats, swells on them */
-    if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - clean), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
+    const float pale = fmaxf(now_[K_CLEAN], now_[K_SKY]); if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1) + .022f * now_[K_SMEAR] * (1 - cl(R[1], 0, 1)), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - fmaxf(pale, .85f * now_[K_OWN])), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
     if (O[O_BLOOM].v) { p = p_bright; use(p, F_G0); bind(0, fb[src].t); gUniform2f(U(p, "px"), 1.f / fb[src].w, 1.f / fb[src].h); quad(); p = p_blur; for (int k = 0; k < (quality > 1 ? 1 : 2); k++) { use(p, F_G1); bind(0, fb[F_G0].t); gUniform2f(U(p, "px"), (1.f + k) / fb[F_G0].w, 0); quad(); use(p, F_G0); bind(0, fb[F_G1].t); gUniform2f(U(p, "px"), 0, (1.f + k) / fb[F_G0].h); quad(); } }
-    const int sky = clean > .01f; if (sky) { use(p_sky, F_SKY); quad(); }
-    const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * clean); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); const int half = quality > 2, un = half && unit > 1 ? unit / 2 : unit, ow = half ? fb[F_OUT].w : sw, oh = half ? fb[F_OUT].h : sh; use(p, half ? F_OUT : -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), un, (float)oh / (3 * un)); if (ANDROID_ || tv) gViewport(2 * un * sinf(T / 61), 2 * un * cosf(T / 83), ow, oh);      /* on phones and TVs the picture creeps a few pixels about, so nothing burns in */
-    gUniform4f(U(p, "fx"), amt(O_BLOOM) * 1.3f * (1 - .5f * clean) * bg, amt(O_TRAIL) * (1 - .4f * clean) * (1 - .45f * bk + 1.1f * bk * bt), rb * (1 - .3f * bk + 1.2f * bk * bt), amt(O_SCAN)); gUniform1f(U(p, "tube"), amt(O_TUBE)); gUniform1f(U(p, "noise"), amt(O_NOISE) * (1 - .4f * clean)); quad(); if (half) { use(p_copy, -1); bind(0, fb[F_OUT].t); quad(); } gViewport(0, 0, sw, sh); words();
+    const int sky = pale > .01f; if (sky) { use(p_sky, F_SKY); quad(); }
+    const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * pale); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); const int half = quality > 2, un = half && unit > 1 ? unit / 2 : unit, ow = half ? fb[F_OUT].w : sw, oh = half ? fb[F_OUT].h : sh; use(p, half ? F_OUT : -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), un, (float)oh / (3 * un)); if (ANDROID_ || tv) gViewport(2 * un * sinf(T / 61), 2 * un * cosf(T / 83), ow, oh);      /* on phones and TVs the picture creeps a few pixels about, so nothing burns in */
+    gUniform4f(U(p, "fx"), amt(O_BLOOM) * 1.3f * (1 - .5f * pale) * bg, amt(O_TRAIL) * (1 - .4f * pale) * (1 - .45f * bk + 1.1f * bk * bt), rb * (1 - .3f * bk + 1.2f * bk * bt), amt(O_SCAN)); gUniform1f(U(p, "tube"), amt(O_TUBE)); gUniform1f(U(p, "noise"), amt(O_NOISE) * (1 - .4f * pale) * (1 + .5f * now_[K_WOB])); quad(); if (half) { use(p_copy, -1); bind(0, fb[F_OUT].t); quad(); } gViewport(0, 0, sw, sh); words();
 }
 
 /* ---------------------------------------------------------------- buttons */
@@ -241,7 +243,7 @@ static void press(int b)
         case B_UP: cury = (cury + 1) % H; curt = 3; break; case B_DOWN: cury = (cury + H - 1) % H; curt = 3; break; case B_LEFT: curx = (curx + W - 1) % W; curt = 3; break; case B_RIGHT: curx = (curx + 1) % W; curt = 3; break;
         case B_A: lock(1); sing(curx, cury, 95); lock(0); hit(curx, cury, colour(), 3); curt = 3; break;
         case B_B: frozen = !frozen; say(frozen ? "FROZEN" : "MOVING AGAIN"); break;
-        case B_X: piece(); say("NEW PIECE"); break; case B_Y: mood((O[O_MOOD].v + 1) % 7); snprintf(s, sizeof s, "MOOD: %s", n_mood[O[O_MOOD].v]); say(s); break;
+        case B_X: piece(); say("NEW PIECE"); break; case B_Y: mood((O[O_MOOD].v + 1) % MOODS); snprintf(s, sizeof s, "MOOD: %s", n_mood[O[O_MOOD].v]); say(s); break;
         case B_L1: case B_R1: change(O_LOOK, b == B_L1 ? -1 : 1); say(n_look[O[O_LOOK].v]); break;
         case B_L2: case B_R2: change(O_LEAD, 1); say(n_lead[O[O_LEAD].v]); break;
         case B_START: paused = !paused; volto = paused ? 0 : 1; say(paused ? "PAUSED" : "PLAYING"); break; }
@@ -293,21 +295,22 @@ static void events(void)
 /* ---------------------------------------------------------------- one picture's worth of life */
 static void step(float d)
 {
-    static const float mh[7] = { .08f, .95f, .22f, .15f, .58f, .30f, .12f }, bpm[7] = { 84, 84, 84, 84, 84, 72, 60 }, slow[7] = { 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 2.2f, 3 }; float *s[4] = { &L[0], &L[1], &R[0], &R[1] };
+    static int warm_; float *s[4] = { &L[0], &L[1], &R[0], &R[1] };
     for (int i = 0; i < 4; i++) { float a = fabsf(stick[i]), v = a < .2f ? 0 : cl((a - .2f) / .8f, 0, 1) * (stick[i] < 0 ? -1 : 1); if (i & 1) v = -v; if (v) idle = 0; const float k = fabsf(v) > fabsf(*s[i]) || v * *s[i] < 0 ? 8 : v ? 3 : .2f; *s[i] += (v - *s[i]) * cl(d * k, 0, 1); }      /* let go, and it drifts back over some seconds */
     struct { int t, note; } e[64]; int n; char ch[24]; static char was[24]; const int lead = O[O_LEAD].v;
-    lock(1); PJ.g[G_ABUSY] = lead ? 0 : cl(60 + L[1] * (L[1] > 0 ? 64 : 52), 4, 127); PJ.g[G_BPM] = cl(bpm[O[O_MOOD].v] + R[0] * (R[0] > 0 ? 50 : 32), 28, 150); PJ.g[G_SHIMMER] = cl(R[1] * 90, 0, 110); PJ.g[G_FREEZE] = frozen; EV.cx = L[0]; EV.sx = L[0] * (L[0] < 0 ? .55f : .3f); EV.sy = R[1] > .1f ? -R[1] : 0;
+    lock(1); PJ.g[G_ABUSY] = lead ? 0 : cl(60 + L[1] * (L[1] > 0 ? 64 : 52), 4, 127); PJ.g[G_BPM] = cl(mood_look[O[O_MOOD].v][K_BPM] + R[0] * (R[0] > 0 ? 50 : 32), 28, 150); PJ.g[G_SHIMMER] = cl(R[1] * 90, 0, 110); PJ.g[G_FREEZE] = frozen; EV.cx = L[0]; EV.sx = L[0] * (L[0] < 0 ? .55f : .3f); EV.sy = R[1] > .1f ? -R[1] : 0;
     n = nev; memcpy(e, ev, sizeof e); nev = 0; memcpy(ch, amb_chord, sizeof ch); const int on = EV.playing, pos = amb_loop[0].pos;
     if (!paused && !frozen) for (int i = 0; i < nsong; i++) if (song[i].wait-- == 0) { sing(song[i].x, song[i].y, 55 + ri(30)); fl[at(song[i].x, song[i].y)] = .8f; } lock(0);
     if (!on) { printf("sleep timer: goodnight\n"); quit = 1; }
     if (strcmp(ch, was)) { strcpy(was, ch); static const int pc[7] = { 9, 11, 0, 2, 4, 5, 7 }; int k = 0; for (const char *q = ch; *q && k < 4; q++) if (*q >= 'A' && *q <= 'G') chd[k++] = (pc[*q - 'A'] + (q[1] == '#')) / 12.f; }
     static int waspos; if (pos != waspos) { waspos = pos; if (!paused && !frozen) tock(); }
     said_t -= d; curt -= d; if (!fg[0].on) bar_t -= d; menu_in += ((menu ? 1 : 0) - menu_in) * cl(d * 8, 0, 1); if (paused) return;
-    for (int i = 0; i < n; i++) { const float c = colour(); if (e[i].t == T_SYN2) hit(cl((e[i].note - 48) / 40.f, 0, .999f) * W, ri(H), c, 2); else if (e[i].t == T_SYN1) { bass = 1; const int x = ri(W), y = ri(H); for (int k = 0; k < 4; k++) hit(x + k % 2, y + k / 2, c, 0); } else for (int k = 0; k < 3; k++) hit(ri(W), ri(H), c + .15f, 0); }
-    clean += ((O[O_MOOD].v == 5) - clean) * cl(d * .8f, 0, 1); soft_ += ((O[O_MOOD].v == 6) - soft_) * cl(d * .8f, 0, 1); if (clean < .012f && O[O_MOOD].v != 5) clean = 0; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); for (int i = 0; i < 6; i++) if (!lnon[i]) ln[i][2] *= expf(-d * 9); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mh[O[O_MOOD].v] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
-    if (!frozen && (life += dd * (1 + L[1] * (L[1] > 0 ? 1.6f : .75f))) > slow[O[O_MOOD].v]) { life = 0; live(); }
+    for (int i = 0; i < n; i++) { const float c = colour(); if (e[i].t == T_SYN2) hit(cl((e[i].note - 48) / 40.f, 0, .999f) * W, ri(H), c, 2); else if (e[i].t == T_SYN1) { bass = 1; const int x = ri(W), y = ri(H); for (int k = 0; k < 4; k++) hit(x + k % 2, y + k / 2, c, 0); if (now_[K_RIP] > .5f) rip[nrip++ & 3] = (struct Rip) { x + .5f, y + .5f, .01f }; } else for (int k = 0; k < 3; k++) hit(ri(W), ri(H), c + .15f, 0); }
+    look_step(now_, O[O_MOOD].v, warm_ ? cl(d * .9f, 0, 1) : 1); warm_ = 1; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); for (int i = 0; i < 6; i++) if (!lnon[i]) ln[i][2] *= expf(-d * 9); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mood_look[O[O_MOOD].v][K_HUE] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
+    if (!frozen && (life += dd * (1 + L[1] * (L[1] > 0 ? 1.6f : .75f))) > mood_look[O[O_MOOD].v][K_SLOW]) { life = 0; live(); }
+    for (int k = 0; k < 4; k++) if (rip[k].r > 0) { rip[k].r += dd * 3.2f; for (int i = 0; i < W * H; i++) { const float q = fabsf(hypotf(i % W - rip[k].x, i / W - rip[k].y) - rip[k].r); if (q < .8f) fl[i] = fmaxf(fl[i], .8f * (1 - q / .8f) * expf(-rip[k].r * .16f)); } if (rip[k].r > 40) rip[k].r = 0; }      /* rings that run outwards from a gong */
     for (int i = 0; i < W * H; i++) { const float w = al[i] ? .72f + .28f * sinf(fmod(T, 6283.185) * .7f + i * 2.3f) : 0; en[i] += (w - en[i]) * cl(d * (al[i] ? 2.6f : .9f), 0, 1); fl[i] *= expf(-d * 2.4f); }
-    idle += d; if (O[O_WANDER].v && idle > 240 && !frozen && (away += d) > 240) { away = 0; const int k = ri(4); if (k == 0) change(O_LOOK, 1); else if (k == 1) mood(ri(7)); else piece(); } if (idle < 1) away = 0;
+    idle += d; if (O[O_WANDER].v && idle > 240 && !frozen && (away += d) > 240) { away = 0; const int k = ri(4); if (k == 0) change(O_LOOK, 1); else if (k == 1) mood(ri(MOODS)); else piece(); } if (idle < 1) away = 0;
 }
 
 int main(int argc, char **argv)
