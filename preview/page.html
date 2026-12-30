@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Living grid looks</title>
+<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Four looks (Tiles, Vector, Sprites, Weave) with switchable bloom, rainbow, trails, scanlines, CRT, noise, moving lines and heartbeat effects, and seven moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}html{color-scheme:dark}
+body{margin:0;background:#0a1420;color:#dfe9ee;font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1000px;margin:auto;padding:20px 16px 48px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 6px;font-weight:600}h2{font-size:24px;line-height:1.2;margin:44px 0 12px;font-weight:600}
+p{margin:0 0 14px;max-width:66ch;color:#a9bcc6}
+#stage{position:relative;background:#000;margin:14px auto;width:min(100%,calc(66vh*4/3));aspect-ratio:4/3;border-radius:6px;overflow:hidden}
+#stage.tall{width:min(100%,calc(74vh*9/19));aspect-ratio:9/19}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+#say{position:absolute;left:12px;bottom:8px;font-size:14px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
+#snd{position:absolute;inset:0;margin:auto;width:210px;height:56px;font-size:18px;background:#e9f3f5;color:#0a1420;border:0}
+button{font:500 15px/1.2 inherit;font-family:inherit;color:#dfe9ee;background:#17293a;border:1px solid #2c4559;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{background:#20384d}button[aria-pressed=true]{background:#bfe3df;color:#0a1420;border-color:#bfe3df}
+:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
+#pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#pick button{padding:0;overflow:hidden;text-align:left}#pick img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}#pick span{display:block;padding:8px 10px}
+#ctl{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:20px;align-items:center;margin-top:18px}
+.st{width:150px;height:150px;border-radius:50%;background:#122232;border:1px solid #2c4559;position:relative;touch-action:none;cursor:grab}
+.st i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#bfe3df;pointer-events:none}
+.st b{position:absolute;font-weight:400;font-size:13px;color:#a9bcc6;pointer-events:none}.st b:nth-of-type(1){top:6px;left:0;right:0;text-align:center}.st b:nth-of-type(2){bottom:6px;left:0;right:0;text-align:center}.st b:nth-of-type(3){left:7px;top:64px}.st b:nth-of-type(4){right:7px;top:64px}
+#btn,#fx{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 32px;margin:0}dt{font-weight:600;font-size:18px}dd{margin:4px 0 0;color:#a9bcc6}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid #22384a}th{font-weight:600}
+@media(max-width:640px){#pick{grid-template-columns:repeat(2,minmax(0,1fr))}#ctl{grid-template-columns:1fr 1fr;justify-items:center}#fx{margin:0 0 4px}#btn{grid-column:1/-1;grid-row:2}dl{grid-template-columns:1fr}td,th{font-size:14px}}
+</style></head><body><div class="w">
+<h1>Living grid looks</h1>
+<p>64 squares that live and die like Conway's Game of Life, playing live. Every note from GROOVE-36's Ambient engine brings squares to life, and the chords set the colours. Leave it running, touch a square, or use the sticks. Press <b>Mood</b> to go round all seven.</p>
+<div id="pick"></div>
+<div id="stage"><canvas id="c"></canvas><div id="say" aria-live="polite"></div><button id="snd">Turn the sound on</button></div>
+<div id="fx" role="group" aria-label="Effects"></div>
+<div id="ctl">
+<div class="st" id="L" tabindex="0" role="group" aria-label="Left stick. Arrow keys move it."><i></i><b>busy</b><b>sparse</b><b>dark</b><b>bright</b></div>
+<div id="btn"></div>
+<div class="st" id="R" tabindex="0" role="group" aria-label="Right stick. Arrow keys move it."><i></i><b>spacious</b><b>dry</b><b>slow</b><b>fast</b></div>
+</div>
+<h2>The looks</h2>
+<dl>
+<div><dt>Tiles</dt><dd>Soft glowing squares. The plainest version of the idea, and the calmest to leave running.</dd></div>
+<div><dt>Vector</dt><dd>Nested outlines that spin as a square wakes up, drawn like the beam of an old vector arcade screen.</dd></div>
+<div><dt>Sprites</dt><dd>Each square is born as its own little 8-bit creature, so the screen fills with invaders nobody drew.</dd></div>
+<div><dt>Weave</dt><dd>Each square holds two curves and turns as the chords change, so the 64 pieces join into one shifting pattern.</dd></div>
+</dl>
+<h2>The two newest moods</h2>
+<dl>
+<div><dt>Pacific</dt><dd>In the style of Hiroshi Yoshimura: a short electric piano phrase that keeps coming round and slowly changes, open chords and a breeze. Blue and white squares over drifting clouds, with only a hint of the old television.</dd></div>
+<div><dt>Tapes</dt><dd>In the style of Brian Eno's tape pieces: seven sung notes and two scraps of soft piano, each on a loop of its own length, so they never meet the same way twice in a sitting. Muted colours.</dd></div>
+</dl>
+<h2>What the controls do</h2>
+<table><tr><th>Control</th><th>Sound</th><th>Picture</th></tr>
+<tr><td>Left stick, sideways</td><td>Closes or opens the filter</td><td>Dims or brightens</td></tr>
+<tr><td>Left stick, up and down</td><td>More or fewer notes</td><td>Squares are born and die faster or slower</td></tr>
+<tr><td>Right stick, sideways</td><td>Slower or faster</td><td>Everything moves slower or faster</td></tr>
+<tr><td>Right stick, up and down</td><td>Echo and shimmer</td><td>Longer trails and a wider glow</td></tr>
+<tr><td>Squares play the notes</td><td>Each newborn square plays a note in key, over the engine's chords and bass</td><td>The squares lead and the music follows, instead of the other way round</td></tr>
+<tr><td>Freeze</td><td>Holds the reverb for ever</td><td>The squares stop living and dying</td></tr>
+<tr><td>Touch a square</td><td>Plays a note in key, higher to the right</td><td>That square and its neighbours come alive</td></tr></table>
+<p style="margin-top:14px">Let go of a stick and it drifts back over several seconds, so the piece settles by itself. This preview runs on your computer or phone, so it says nothing yet about speed on the R36S.</p>
+</div>
+<script id="wasm" type="text/plain">@@WASM@@</script>
+<script>{
+const TH=@@THUMBS@@;
+const $=i=>document.getElementById(i),SR=44100,N=12,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+const NAMES=['Tiles','Vector','Sprites','Weave'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes'],MH=[.08,.95,.22,.15,.58,.30,.12],BPM=[84,84,84,84,84,72,60],SLOW=[1.5,1.5,1.5,1.5,1.5,2.2,3];
+const HEAD=`precision highp float;varying vec2 v;uniform float t,asp,h,lit,space,bass,wind;uniform vec2 dim,px;uniform vec4 fx;uniform float soft,noise;uniform sampler2D cells,cur,prev,trail,glow;
+uniform vec2 tone;
+vec3 pal(float x){vec3 c=.5+.5*cos(6.283*(x+vec3(0.,.33,.67)));float w=.5+.5*cos(6.283*x);c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.5)*.9+vec3(.09,.06,.05),tone.y);return mix(c,mix(vec3(.05,.36,.82),vec3(.93,.98,1.),w*w),tone.x);}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
+float box(vec2 p,float r){vec2 d=abs(p)-r;return length(max(d,0.))+min(max(d.x,d.y),0.);}
+`;
+// cells: r = how alive, g = colour, b = just hit, a = a number of its own (its creature, or how far it has turned)
+const GRID=`uniform float cell;uniform vec4 ln[6];
+void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);
+ if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,hit=k.b;
+`;
+const DRAW=[`float d=box(f,.33+.05*e)-.06;float m=smoothstep(.02,-.02,d);c=m*(q*(.045+e*(.75+.35*(f.y+.5)))+vec3(hit*.55)*smoothstep(.4,.0,length(f)))+q*smoothstep(.03,.0,abs(d))*(.05+.35*e);`,
+`float w=.030,a=t*.35*(k.a>.5?1.:-1.)*e;vec2 p=f;c=q*.10*smoothstep(w,.0,abs(box(p,.44)));
+ for(int i=0;i<4;i++){float I=float(i),R=.60*(.35+.65*e)*(1.-I*.22)*smoothstep(.0,.12,e);p=rot(a*(1.+I*.8)+I*.35*e)*f;if(max(abs(f.x),abs(f.y))<.49)c+=pal(k.g+h+I*.07)*(smoothstep(w,.0,abs(box(p,R*.80)))*1.1+.006/(abs(box(p,R*.80))+.02))*smoothstep(.05,.3,e);}
+ c+=vec3(hit)*(smoothstep(.03,.0,abs(f.x))+smoothstep(.03,.0,abs(f.y)))*smoothstep(.5,.1,length(f));`,
+`vec2 s=floor((f+.5)*10.)-1.;c=q*.03*step(max(abs(f.x),abs(f.y)),.47);if(s.x>=0.&&s.x<8.&&s.y>=0.&&s.y<8.){float mx=s.x<4.?s.x:7.-s.x;float S=floor(k.a*200.),bob=mod(floor(t*1.2+S),2.);
+ float on=step(.47+.055*(3.-mx)-.02*(s.y>1.&&s.y<6.?3.:0.),hash(vec2(mx+S*3.,s.y+S*7.)+(s.y<1.5?bob*13.:0.)));if(mx==2.&&s.y==4.)on=0.;if(mx==3.&&s.y>2.&&s.y<6.)on=1.;
+ vec2 w=fract((f+.5)*10.)-.5;on*=smoothstep(.52,.42,max(abs(w.x),abs(w.y)));c+=on*(pal(k.g+h+s.y*.025)*(.05+.95*e)+hit*.6);}`,
+`vec2 p=rot(k.a*6.2832)*f;if(max(abs(p.x),abs(p.y))>.5)p=clamp(p,-.5,.5);float a=length(p-.5),b=length(p+.5),d=min(abs(a-.5),abs(b-.5)),d2=min(min(abs(a-.32),abs(b-.32)),min(abs(a-.68),abs(b-.68)));
+ vec3 q2=pal(k.g+h+.12+.1*sin(t*.3+(id.x+id.y)*.4));c=q*smoothstep(.075,.045,d)*(.16+.95*e)+q2*smoothstep(.035,.015,d2)*(.08+.6*e*e)+vec3(hit*.7)*smoothstep(.06,.0,d);`];
+const FS=DRAW.map(d=>HEAD+GRID+d+`}
+ if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec4 l=ln[i];if(l.z>.01){float x=(l.x<.5?g.x:g.y)-l.y;if(x>=0.&&x<1.)s=max(s,l.z*mix(pal(l.w+h),vec3(1.),.35+.65*tone.x));}}c+=.25*s;}
+ gl_FragColor=vec4(c*lit,1.);}`);
+// The next three are X3 Wrapper's effects (src/shaders.h): trails, glow and the final mix
+const FEED=HEAD+`uniform mat3 hue;uniform float keep,beat;
+void main(){vec2 p=v-.5;p=rot(.004*sin(t*.13))*p*(.9915-.004*bass-.014*beat);vec3 o=hue*texture2D(prev,p+.5).rgb*keep-.005;vec3 c=texture2D(cur,v).rgb;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(clamp(max(o,c*smoothstep(.15,.6,m)),0.,1.),1.);}`;
+const SKY=HEAD+`void main(){vec2 p=vec2(v.x*asp,v.y);vec3 c=mix(vec3(.70,.88,.96),vec3(.13,.47,.83),smoothstep(0.,1.,v.y));float n=0.,a=.5;vec2 q=p*vec2(1.7,3.4)+vec2(t*.022,0.);
+ for(int i=0;i<4;i++){vec2 b=floor(q),f=fract(q);f=f*f*(3.-2.*f);n+=a*mix(mix(hash(b),hash(b+vec2(1.,0.)),f.x),mix(hash(b+vec2(0.,1.)),hash(b+vec2(1.,1.)),f.x),f.y);q=q*2.03+vec2(t*.013,7.);a*=.5;}
+ gl_FragColor=vec4(mix(c,vec3(1.),.88*smoothstep(.42,.78,n)),1.);}`;
+const BRIGHT=HEAD+`vec3 C(vec2 p){return texture2D(cur,p).rgb;}
+void main(){vec3 c=(C(v+px*vec2(-1.,-1.))+C(v+px*vec2(1.,-1.))+C(v+px*vec2(-1.,1.))+C(v+px))*.25;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.12,.6,m),1.);}`;
+const BLUR=HEAD+`void main(){vec3 c=texture2D(cur,v).rgb*.227+(texture2D(cur,v+px*1.385).rgb+texture2D(cur,v-px*1.385).rgb)*.316+(texture2D(cur,v+px*3.231).rgb+texture2D(cur,v-px*3.231).rgb)*.0703;gl_FragColor=vec4(c,1.);}`;
+// fx: bloom, trails, rainbow, scanlines; soft: how curved the tube is
+const MIX=HEAD+`uniform sampler2D sky;vec3 S(vec2 u){vec3 c=texture2D(cur,u).rgb,tr=texture2D(trail,u).rgb*fx.y;float m=max(c.r,max(c.g,c.b));return max(c,tr*(1.-.5*m));}
+void main(){vec2 d=v-.5,u=.5+d;float r=dot(d,d);if(soft>0.){u=.5+d*(1.+r*.22*soft)*1.02;}
+ float tk=floor(t*14.);if(noise>0.){float ln=floor(v.y*120.);u.x+=(hash(vec2(ln,tk))-.5)*.0035*noise;float tb=hash(vec2(floor(t*.7),3.))*1.4;u.x+=smoothstep(.03,.0,abs(v.y-tb))*.02*(hash(vec2(ln,tk+1.))-.3)*noise;}
+ vec2 k=(u-.5)*fx.z*.022;vec3 c;if(fx.z>0.){vec3 a=S(u+k),b=S(u-k),m=S(u);c=vec3(a.r,m.g,b.b);c=max(c,vec3(a.r*.35,0.,b.b*.35));}else c=S(u);
+ vec3 g=texture2D(glow,u).rgb*fx.x*(1.05+.5*bass+.4*max(space,0.));if(fx.z>0.){g*=.75+.5*pal(length(u-.5)*1.4-t*.05);}c+=g*(1.-min(c,1.)*.6);
+ if(tone.x>.01){vec3 ky=texture2D(sky,u).rgb*1.12*(.25+.75*min(lit,1.));float mm=max(c.r,max(c.g,c.b)),mk=smoothstep(.05,.62,mm);c=mix(c,mix(ky,min(c/max(mm,.02)*(.80+.25*mm),1.),mk),tone.x);}
+ if(fx.w>0.){float l=.5+.5*cos(6.2832*v.y*px.y);c*=1.-fx.w*.55*(1.-l);c*=1.+.22*fx.w;}
+ if(soft>0.){float x=mod(gl_FragCoord.x,3.);c*=mix(vec3(1.),vec3(x<1.?1.25:.85,x>=1.&&x<2.?1.25:.85,x>=2.?1.25:.85),.55*soft);vec2 e=smoothstep(vec2(0.),vec2(.012),u)*smoothstep(vec2(0.),vec2(.012),1.-u);c*=e.x*e.y*(1.-r*.9);}
+ c*=step(max(abs(u.x-.5),abs(u.y-.5)),.5);if(noise>0.){vec2 z=floor(gl_FragCoord.xy*.5);float g1=hash(z+vec2(tk*1.7,tk*3.1)),y=dot(c,vec3(.33));c+=(g1-.42)*(.10+.22*y)*noise;c=mix(c,floor(c*7.+hash(z*1.3+7.))/7.,.55*noise);c*=1.-.10*noise*smoothstep(.25,.0,abs(fract(v.y+t*.06)-.5));}
+ gl_FragColor=vec4(c,1.);}`;
+const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+
+// ---- the engine
+const bin=Uint8Array.from(atob($('wasm').textContent.trim()),c=>c.charCodeAt(0)),mod=new WebAssembly.Module(bin),im={};
+for(const i of WebAssembly.Module.imports(mod))im[i.name]=()=>i.name==='fd_prestat_get'?8:0;
+const E=new WebAssembly.Instance(mod,{wasi_snapshot_preview1:im}).exports;E._initialize?.();
+let mood=5,clean=1,soft=0,style=0,frozen=false,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,made=0,sings=false,ac=null,out=null,t0=performance.now()/1000,acT=0,q=[],L=[0,0],R=[0,0],held={},root=9,shot=null;
+const start=()=>{E.init(Math.random()*1e9|0,mood);E.setg(4,root)};start();
+const now=()=>ac?(ac.currentTime-acT)*SR:(performance.now()/1000-t0)*SR;
+const pcs={C:0,'C#':1,D:2,'D#':3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,'A#':10,B:11};let lastPos='',ahead=.22; /* seconds of sound made in advance: grows if this device can't keep up */
+function knobs(){E.setg(1,sings?0:cl(60+L[1]*(L[1]>0?64:52),4,127)|0);E.setg(7,cl(BPM[mood]+R[0]*(R[0]>0?50:32),28,150)|0);E.setg(3,cl(R[1]*90,0,110)|0);E.setg(2,frozen?1:0);E.stick(L[0],L[0]*(L[0]<0?.55:.3),R[1]>.1?-R[1]:0)}
+function chunk(){const M=1024,K=2,buf=ac?ac.createBuffer(2,M*K,SR):null;
+ for(let k=0;k<K;k++){knobs();const f=new Float32Array(E.memory.buffer,E.render(M),M*2);
+  if(buf){const a=buf.getChannelData(0),b=buf.getChannelData(1),o=k*M;for(let i=0;i<M;i++){a[o+i]=f[2*i]*1.25;b[o+i]=f[2*i+1]*1.25}}
+  const c=E.count(),e=new Int32Array(E.memory.buffer,E.events(),c*4),at=made+k*M;for(let i=0;i<c;i++)q.push({at,t:e[i*4],n:e[i*4+1],v:e[i*4+2]});
+  const lp=new Int32Array(E.memory.buffer,E.loops(),1).byteOffset,P=[],S=lp;for(let l=0;l<4;l++)P.push(new Int32Array(E.memory.buffer,S+l*72,2)[1]);
+  if(P+''!==lastPos){lastPos=P+'';const d=new Uint8Array(256);for(let l=0;l<4;l++)d.set(new Uint8Array(E.memory.buffer,S+l*72+8,64),l*64);q.push({at,P,d,len:[0,1,2,3].map(l=>new Int32Array(E.memory.buffer,S+l*72,1)[0]),
+   ch:new TextDecoder().decode(new Uint8Array(E.memory.buffer,E.chordname(),24).slice()).split('\0')[0].split(' ').map(x=>pcs[x]/12||0)})}}
+ if(buf){const s=ac.createBufferSource();s.buffer=buf;s.connect(out);s.start(acT+made/SR)}made+=M*K}
+function pump(){if(paused)return;const p=now();if(ac&&made&&made<p)ahead=Math.min(.9,ahead+.1);if(made<p-SR*(ac?0:.3)){if(ac)acT=ac.currentTime+.06-made/SR;else t0=performance.now()/1000-made/SR}const lead=(document.hidden?1.6:ahead)*SR;let g=0;while(made<now()+lead&&g++<60)chunk()}
+setInterval(pump,40);
+
+// ---- the picture
+const cv=$('c'),gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:true});let T=0,last=0,hue=MH[0],bass=0,wind=0,lit=.95,cht=[.75,0,.33,.6],W=8,H=8,full=false,al,en,hu,fl,tu,tt,age,ct,lifeT=0;
+const RF=Math.random,FXN=['Bloom','Trails','Rainbow','Scanlines','CRT tube','Lo-fi noise','Lines','Heartbeat'],PRE=[[1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1]];let fxs=[...PRE[0]];
+function grid(){const tall=cv.height>cv.width;W=full&&!tall?16:8;H=full?(tall?17:12):8;const n=W*H,F=()=>new Float32Array(n);al=new Uint8Array(n);en=F();hu=F();fl=F();tu=F();tt=F();age=F();ct=new Uint8Array(n*4);for(let i=0;i<n;i++){tu[i]=tt[i]=RF()<.5?0:1;if(RF()<.3)born(i,RF()*.3)}}
+const at=(x,y)=>((y+H)%H)*W+(x+W)%W;
+function born(i,c){al[i]=1;age[i]=0;hu[i]=c;if(style===2)tu[i]=tt[i]=RF();else if(style===3)tt[i]+=1}
+function hitCell(x,y,c,n=2){const i=at(x,y);born(i,c);fl[i]=1;for(let k=0;k<n;k++){const j=at(x+(RF()*3|0)-1,y+(RF()*3|0)-1);if(!al[j])born(j,c+.03)}}
+function live(){const nx=new Uint8Array(al.length),c=new Float32Array(al.length);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let n=0,s=0;const i=at(x,y);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(a||b){const j=at(x+a,y+b);if(al[j]){n++;s+=hu[j]}}nx[i]=al[i]?(n===2||n===3)&&age[i]<9:n===3;c[i]=n?s/n+.025:0}
+ for(let i=0;i<al.length;i++){if(nx[i]&&!al[i])born(i,c[i]);else if(al[i]&&!nx[i])al[i]=0;age[i]++}}
+/* with 'Squares play the notes' on, up to three newborn squares sound at each step, and the engine keeps only its chords and bass */
+function sing(old){const b=[];for(let i=0;i<al.length;i++)if(al[i]&&!old[i])b.push(i);for(let k=0;k<3&&b.length;k++){const i=b.splice(RF()*b.length|0,1)[0];setTimeout(()=>E.play(52+Math.round(i%W*28/W)+(i>=al.length/2?12:0),55+RF()*30|0),k*(RF()<.5?180:360));fl[i]=.8}}
+function take(){const p=paused?-1:now();while(q.length&&q[0].at<=p){const e=q.shift();if(e.P){if(!frozen)tock();if(e.ch.length===4&&e.ch+''!==cht+''){cht=e.ch;for(let i=0;i<tt.length;i++)if(style===3&&RF()<.45)tt[i]+=1}continue}
+ const c=(cht[ni++%4]-.4)*.5,x=cl((e.n-48)/40,0,.999)*W|0;if(shot&&e.t===9){hitCell(shot[0],shot[1],c,3);shot=null}else if(e.t===9)hitCell(x,RF()*H|0,c);else if(e.t===8){bass=1;const X=RF()*W|0,Y=RF()*H|0;for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])hitCell(X+a,Y+b,c,0)}else{wind=1;for(let k=0;k<3;k++)hitCell(RF()*W|0,RF()*H|0,c+.15,0)}}}
+let ni=0,tick=0,runs=[],nl=0,bt=0,btt=0;const lines=new Float32Array(24),lnon=[0,0,0,0,0,0];
+/* once for each step (sixteenth note) of the engine: moves the highlights on (each stays lit for its step, then fades fast) and beats the heart */
+function tock(){tick++;if(fxs[7]){if(tick%4===0)btt=tick%16?.85:1;if(tick%4===1)btt=Math.max(btt,.6);}
+ if(fxs[6]&&runs.length<2&&tick%4===0&&RF()<.12){const ax=RF()<.5?0:1,n=ax?H:W,w=RF()<.5;runs.push({ax,a:w?n-1:0,end:w?0:n-1,way:w?-1:1,every:RF()<.66?1:2,h:(cht[ni++%4]-.4)*.5+.5})}
+ runs=runs.filter(r=>{if(tick%r.every)return true;lnon[r.s]=0;r.s=nl++%6;lines.set([r.ax,r.a,1,r.h],r.s*4);lnon[r.s]=1;const k=r.a;if(k>=0&&k<(r.ax?H:W))for(let j=0;j<(r.ax?W:H);j++){const c=r.ax?at(j,k):at(k,j);if(al[c])fl[c]=Math.max(fl[c],.25)}if(r.a===r.end){lnon[r.s]=0;return false}r.a+=r.way;return true})}
+let P=[],Q={},ctex,fb={},fi=0;
+const target=(w,h)=>{const x=gl.createTexture(),f=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,x);par(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return{x,f,w,h}};
+const par=f=>{for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,f],[gl.TEXTURE_MAG_FILTER,f],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b)};
+function targets(){if(!gl)return;const w=cv.width,h=cv.height;for(const k in fb){gl.deleteTexture(fb[k].x);gl.deleteFramebuffer(fb[k].f)}fb={s:target(w,h),t0:target(w>>1,h>>1),t1:target(w>>1,h>>1),b0:target(w>>2,h>>2),b1:target(w>>2,h>>2),k:target(w>>2,h>>2)}}
+if(gl){const mk=f=>{const p=gl.createProgram();for(const[k,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(k);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);p.u={};return p};
+ P=FS.map(mk);Q={feed:mk(FEED),bright:mk(BRIGHT),blur:mk(BLUR),mix:mk(MIX),sky:mk(SKY)};gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);ctex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ctex);par(gl.NEAREST)}
+else{$('say').textContent='This browser can\u2019t draw the live picture. The small pictures above show each look.'}
+function draw(p,to,tx,o={}){const U=n=>p.u[n]??(p.u[n]=gl.getUniformLocation(p,n)),f=(n,x)=>gl.uniform1f(U(n),x);gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:cv.width,to?to.h:cv.height);gl.useProgram(p);
+ let i=0;for(const k in tx){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tx[k]);gl.uniform1i(U(k),i++)}gl.activeTexture(gl.TEXTURE0);
+ const a=cv.width/cv.height;f('t',T);f('asp',a);f('h',hue);f('lit',lit);f('space',cl(R[1],-.5,1));f('bass',bass);f('wind',wind);f('cell',Math.min(a/W,1/H)*(full?1:.97));gl.uniform2f(U('dim'),W,H);gl.uniform2f(U('tone'),clean,soft);gl.uniform2f(U('px'),...(o.px||[0,0]));f('keep',o.keep||0);f('beat',.35*fxs[7]*bt);f('soft',o.soft||0);f('noise',o.noise||0);if(o.ln)gl.uniform4fv(U('ln'),lines);if(o.fx)gl.uniform4fv(U('fx'),o.fx);
+ if(o.hue!=null){const c=Math.cos(o.hue),s=Math.sin(o.hue),k=(1-c)/3,q=Math.sqrt(1/3)*s;gl.uniformMatrix3fv(U('hue'),false,[c+k,k+q,k-q,k-q,c+k,k+q,k+q,k-q,c+k])}gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+function frame(ms){requestAnimationFrame(frame);const d=Math.min(.1,(ms-last)/1000||0);last=ms;
+ for(const[k,s]of[['L',L],['R',R]]){if(!held[k]){const m=Math.exp(-d/5);s[0]*=m;s[1]*=m}$(k).firstChild.style.transform=`translate(${s[0]*46}px,${-s[1]*46}px)`}
+ if(paused||!gl)return;take();const sp=1+R[0]*.7,dd=d*sp;T+=dd;bass*=Math.exp(-d/2.2);for(let i=0;i<6;i++)if(!lnon[i])lines[i*4+2]*=Math.exp(-d*9);bt+=(btt-bt)*Math.min(1,d*22);btt*=Math.exp(-d*4.5);wind*=Math.exp(-d/3);lit+=((.95+L[0]*(L[0]<0?.65:.35))-lit)*Math.min(1,d*5);
+ clean+=((mood===5)-clean)*Math.min(1,d*.8);soft+=((mood===6)-soft)*Math.min(1,d*.8);
+ const wh=MH[mood]+(root-9)*.06+cht[0]*.25+T*.004;hue+=(wh-hue)*Math.min(1,d*.6);if(!frozen&&(lifeT+=dd*(1+L[1]*(L[1]>0?1.6:.75)))>SLOW[mood]){lifeT=0;const o=al.slice();live();if(sings){sing(o);if(al.reduce((a,x)=>a+x,0)<al.length*.16)for(let k=0;k<2;k++)hitCell(RF()*W|0,RF()*H|0,(cht[ni++%4]-.4)*.5,4)}}
+ for(let i=0;i<al.length;i++){const w=al[i]?.72+.28*Math.sin(T*.7+i*2.3):0;en[i]+=(w-en[i])*Math.min(1,d*(al[i]?2.6:.9));fl[i]*=Math.exp(-d*2.4);tu[i]+=(tt[i]-tu[i])*Math.min(1,d*4);ct[i*4]=cl(en[i]+fl[i]*.3,0,1)*255;ct[i*4+1]=(hu[i]-Math.floor(hu[i]))*255;ct[i*4+2]=fl[i]*255;ct[i*4+3]=style===2?tu[i]*255:(tu[i]/4-Math.floor(tu[i]/4))*255}
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ctex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,ct);
+ draw(P[style],fb.s,{cells:ctex},{ln:1});const a=fb['t'+fi],b=fb['t'+(fi^=1)];if(fxs[1])draw(Q.feed,b,{prev:a.x,cur:fb.s.x},{keep:Math.pow(.955+.03*cl(R[1],-1,1),d*60),hue:(fxs[2]?.05*d*60:.008)*(1-clean)});
+ if(fxs[0]){const src=fxs[1]?b:fb.s;draw(Q.bright,fb.b0,{cur:src.x},{px:[1/src.w,1/src.h]});for(let k=0;k<2;k++){draw(Q.blur,fb.b1,{cur:fb.b0.x},{px:[(1+k)/fb.b0.w,0]});draw(Q.blur,fb.b0,{cur:fb.b1.x},{px:[0,(1+k)/fb.b0.h]})}}
+ if(clean>.01)draw(Q.sky,fb.k,{});const old=1-clean,bk=.35*fxs[7];/* the heartbeat: glow, trails and rainbow dim between beats and swell on them */draw(Q.mix,null,{cur:fb.s.x,trail:b.x,glow:fb.b0.x,sky:fb.k.x},{fx:[fxs[0]*(.6+.55*old)*(1-.5*bk+1.7*bk*bt),fxs[1]*.8*(1-.4*clean)*(1-.45*bk+1.1*bk*bt),fxs[2]*(1-.8*clean)*(1-.3*bk+1.2*bk*bt),fxs[3]*.85],soft:fxs[4]*.9,noise:fxs[5]*.8*(1-.4*clean),px:[0,cv.height/3]})}
+
+// ---- controls
+let sayT;const say=s=>{$('say').textContent=s;clearTimeout(sayT);sayT=setTimeout(()=>$('say').textContent='',2600)};
+$('pick').innerHTML=NAMES.map((n,i)=>`<button data-s="${i}"><img alt="" src="${TH[i]||'data:,'}"><span>${n}</span></button>`).join('');
+const setStyle=i=>{style=i;fxs=[...PRE[i]];showFx();grid();document.querySelectorAll('#pick button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i))};
+$('pick').onclick=e=>{const b=e.target.closest('button');if(b)setStyle(+b.dataset.s)};
+const BT={mood:['Mood: Pacific',b=>{mood=(mood+1)%7;E.setg(0,mood);b.textContent='Mood: '+MOODS[mood];say(MOODS[mood])}],
+ piece:['New piece',()=>{root=(root+[2,3,5,7,8][Math.random()*5|0])%12;E.setg(4,root);E.piece(Math.random()*1e9|0);say('A new piece, in a new key')}],
+ freeze:['Freeze',b=>{frozen=!frozen;b.setAttribute('aria-pressed',frozen)}],
+ pause:[paused?'Play':'Pause',b=>{paused=!paused;if(ac)paused?ac.suspend():ac.resume();if(!paused&&!ac)t0=performance.now()/1000-made/SR;b.textContent=paused?'Play':'Pause'}],
+ sing:['Squares play the notes',b=>{sings=!sings;b.setAttribute('aria-pressed',sings);say(sings?'The squares play the tune':'The music lights the squares')}],
+ shape:['Show as a phone',b=>{const t=$('stage').classList.toggle('tall');cv.width=t?360:640;cv.height=t?760:480;b.textContent=t?'Show as the R36S':'Show as a phone';targets();grid()}],
+ fill:['Fill the screen',b=>{full=!full;b.setAttribute('aria-pressed',full);grid();say(W*H+' squares')}]};
+cv.width=640;cv.height=480;
+const showFx=()=>{$('fx').innerHTML=FXN.map((n,i)=>`<button id="fx-${i}" aria-pressed="${!!fxs[i]}">${n}</button>`).join('')};$('fx').onclick=e=>{const b=e.target.closest('button');if(b){const i=+b.id.slice(3);fxs[i]=fxs[i]?0:1;b.setAttribute('aria-pressed',!!fxs[i])}};
+$('btn').innerHTML=Object.keys(BT).map(k=>`<button id="b-${k}">${BT[k][0]}</button>`).join('');for(const k in BT)$('b-'+k).onclick=e=>BT[k][1](e.currentTarget);
+$('snd').onclick=()=>{ac=new(window.AudioContext||webkitAudioContext)({sampleRate:SR});out=ac.createGain();out.gain.value=0;out.gain.linearRampToValueAtTime(.9,ac.currentTime+2);out.connect(ac.destination);made=0;q=[];acT=ac.currentTime+.1;if(paused)$('b-pause').click();ac.resume();$('snd').remove();pump()};
+cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),a=cv.width/cv.height,c=Math.min(a/W,1/H)*(full?1:.97),x=Math.floor(((e.clientX-r.left)/r.width-.5)*a/c+W/2),y=Math.floor((.5-(e.clientY-r.top)/r.height)/c+H/2);if(x<0||y<0||x>=W||y>=H)return;E.play(52+Math.round(x*28/W)+(y>H/2?12:0),90);hitCell(x,y,(cht[ni++%4]-.4)*.5,3)};
+for(const[k,s]of[['L',L],['R',R]]){const el=$(k),mv=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=1-(e.clientY-r.top)/r.height*2;x*=1.5;y*=1.5;const m=Math.max(1,Math.hypot(x,y));s[0]=x/m;s[1]=y/m};
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);held[k]=1;mv(e)};el.onpointermove=e=>held[k]&&mv(e);el.onpointerup=el.onpointercancel=()=>held[k]=0;
+ el.onkeydown=e=>{const d={ArrowLeft:[-.3,0],ArrowRight:[.3,0],ArrowUp:[0,.3],ArrowDown:[0,-.3]}[e.key];if(d){e.preventDefault();s[0]=cl(s[0]+d[0],-1,1);s[1]=cl(s[1]+d[1],-1,1)}}}
+targets();setStyle(0);requestAnimationFrame(frame);
+}</script></body></html>
