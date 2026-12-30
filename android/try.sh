@@ -18,10 +18,9 @@ fi
 key HOME; sleep 3; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; snap 6
 echo "--- its own log"; adb shell run-as $P cat files/log.txt; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
-python3 - $K <<'P'                                              # the pictures, small, into the log
-import glob,base64,io,sys,subprocess
-try: from PIL import Image
-except ImportError: subprocess.run('pip3 install -q --break-system-packages pillow',shell=True); from PIL import Image
+pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log
+import glob,base64,io,sys
+from PIL import Image
 o=Image.new('RGB',(1500,1010),(60,60,60)); x=y=0
 for f in sorted(glob.glob('shots/'+sys.argv[1]+'-*.png')):
     i=Image.open(f).convert('RGB'); i.thumbnail((490,500) if i.width>i.height else (230,500))
