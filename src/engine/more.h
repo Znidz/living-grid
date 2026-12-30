@@ -31,8 +31,8 @@ static const Patch patch[] = {
     [SBUB]   = { 3, 0,      6000, 0,   1,    1.4f, .006f, .035f, 0,   .05f, .085f, .8f,  .25f, -1.0f, .05f },
     [SWHALE] = { 2, .004f,  700, .4f,  1,    1.2f, .7f,   4,    .7f,  1.4f, .115f, 1.2f, .7f, -.55f, .9f, .22f } };
 static float to_echo[CH], sweep = 1;
-static Key *syn(int p, int note, float vel, float gate, float pan) { play(SYN, note, vel, gate, pan); Key *k = last_; k->p = &patch[p]; k->hz[0] = k->d; k->nh = 1; if (k->p->det) k->hz[k->nh++] = k->d * (1 + k->p->det); k->at[1] = rnd() % 1000 / 1000.f; return k; }
-static void also(Key *k, int by) { if (k->nh < 4) k->hz[k->nh] = k->hz[0] * exp2f(by / 12.f), k->nh++; }      /* one more note in the same key, so that a chord shares one filter */
+static Key *syn(int p, int note, float vel, float gate, float pan) { const int fx = p == THUD || p == SBUB; row_ = p == SBUB ? T_NOISE : p == DSUB || p == THUD || p == NBASS || p == LBASS || p == JSUB || p == SDRONE ? T_SYN1 : T_SYN2; if (p == NPAD || p == JPAD || p == DSTAB || p == LKEYS) amb_loop[1].dot[tick % 64] = 1; note = fx ? note : tune(note); play(SYN, note, vel, gate, pan); Key *k = last_; k->p = &patch[p]; k->note = note; k->hz[0] = k->d = 440 * exp2f((note - 69) / 12.f) / SR; k->nh = 1; if (k->p->det) k->hz[k->nh++] = k->d * (1 + k->p->det); k->at[1] = rnd() % 1000 / 1000.f; return k; }
+static void also(Key *k, int by) { if (k->nh < 4) k->hz[k->nh] = k->hz[0] * exp2f((tune(k->note + by) - k->note) / 12.f), k->nh++; }      /* one more note in the same key, so that a chord shares one filter */
 static void syn_render(Key *k, float *L, float *R, float *rev, int n, float open)
 {
     const Patch *p = k->p; const float a = k->age, sec = (float)n / SR; k->age += sec; if (a < 0) return;
@@ -44,7 +44,7 @@ static void syn_render(Key *k, float *L, float *R, float *rev, int n, float open
 }
 /* ------------------------------------------------------------------ METAL: struck bronze, as four tones that are not in tune with each other, and the partner that beats with the first */
 enum { BAR, POT, GONG };
-static Key *metal(int kind, float note, float vel, float pan) { play(METAL, 60, vel, 0, pan); Key *k = last_; const float hz = 440 * exp2f((note - 69) / 12); k->tab = kind; k->dec = kind == GONG ? 1 : exp2f((64 - note) / 24.f); static const float r[3][4] = { { 1, 2.74f, 5.38f, 8.9f }, { 1, 1.51f, 2.63f, 4.2f }, { 1, 1.49f, 2.01f, 2.67f } }; for (int i = 0; i < 4; i++) k->hz[i] = hz * r[kind][i] / SR; k->d2 = (hz + (kind == GONG ? 1.3f : 5.5f)) / SR; return k; }
+static Key *metal(int kind, float note, float vel, float pan) { if (still_song && PJ.g[G_SCALE]) note = tune(floorf(note + .3f)); row_ = kind == GONG ? T_SYN1 : T_SYN2; play(METAL, 60, vel, 0, pan); Key *k = last_; const float hz = 440 * exp2f((note - 69) / 12); k->tab = kind; k->dec = kind == GONG ? 1 : exp2f((64 - note) / 24.f); static const float r[3][4] = { { 1, 2.74f, 5.38f, 8.9f }, { 1, 1.51f, 2.63f, 4.2f }, { 1, 1.49f, 2.01f, 2.67f } }; for (int i = 0; i < 4; i++) k->hz[i] = hz * r[kind][i] / SR; k->d2 = (hz + (kind == GONG ? 1.3f : 5.5f)) / SR; return k; }
 static void metal_render(Key *k, float *L, float *R, float *rev, int n, float open)
 {
     static const float am[3][4] = { { 1, .34f, .16f, .05f }, { 1, .42f, .22f, .08f }, { 1, .45f, .5f, .22f } }, de[3][4] = { { 2.2f, .7f, .16f, .05f }, { 1.0f, .5f, .2f, .06f }, { 5.5f, 3.2f, 1.8f, .8f } }, lev[3] = { .185f, .14f, .19f }, send[3] = { .75f, .7f, .55f };
@@ -60,7 +60,7 @@ static struct { float steps, fb, wow, dust, hiss; } want_; static float echo_b[2
 static void bus(float *L, float *R, float *rev, int n, int here)
 {
     float in = 0; for (int i = 0; i < n; i++) in += fabsf(to_echo[i]); if (in > 1e-5f) e_on = SR * 12;
-    if (e_on > 0) { e_on -= n; const float len = clampf(want_.steps * eng_step_len(), 2000, 65000); if (!e_len) e_len = len;
+    if (e_on > 0) { e_on -= n; const float len = clampf(want_.steps * step_len(), 2000, 65000); if (!e_len) e_len = len;
         for (int i = 0; i < n; i++, e_at = (e_at + 1) & 65535) { e_len += (len - e_len) * .00006f; const float p = e_at - e_len + 65536; const int q = p; float y[2]; for (int s = 0; s < 2; s++) { const float r = echo_b[s][q & 65535] + (echo_b[s][(q + 1) & 65535] - echo_b[s][q & 65535]) * (p - q); e_lp[s] += (r - e_lp[s]) * .26f; e_hp[s] += (e_lp[s] - e_hp[s]) * .022f; y[s] = e_lp[s] - e_hp[s]; }
             echo_b[0][e_at] = softclip(to_echo[i] + y[1] * want_.fb); echo_b[1][e_at] = softclip(y[0] * want_.fb); L[i] += y[0] * .8f; R[i] += y[1] * .8f; rev[i] += (y[0] + y[1]) * .22f; } }
     memset(to_echo, 0, sizeof to_echo); const float c = 1 - expf(-n / (.8f * SR)); wow_ += ((here ? want_.wow : 0) - wow_) * c; dust_ += ((here ? want_.dust : 0) - dust_) * c; hiss_ += ((here ? want_.hiss : 0) - hiss_) * c;
@@ -80,19 +80,19 @@ static int st_i[8], line[8]; static float swell_(int len, float at) { return .5f
 
 static void dub(int busy)
 {
-    static const char *const S[5] = { "..x..x..........", "..x.......x.....", "...x..x.......x.", "......x.........", "..x..x....x....." }, *const B[4] = { "x.......x.x.....", "x.....x.........", "x..x......x.....", "x.........x..x.." }; const int root = PJ.g[G_ROOT], sp = tick % 16, pace = pace_() * 2; const float st = eng_step_len() / SR;
+    static const char *const S[5] = { "..x..x..........", "..x.......x.....", "...x..x.......x.", "......x.........", "..x..x....x....." }, *const B[4] = { "x.......x.x.....", "x.....x.........", "x..x......x.....", "x.........x..x.." }; const int root = key_(), sp = tick % 16, pace = pace_() * 2; const float st = step_len() / SR;
     if (tick % 64 == 0) { st_i[0] = pick(5); st_i[1] = pick(4); if (tick % 256 == 0) prog = pick(4); } static int v[4]; if (tick % pace == 0) { voicing(v, MIN4[prog][chd++ % 2], root, 50); st_i[2] = pick(3); } want_.steps = 3; want_.fb = .70f; want_.dust = 1; sweep = .55f + 1.3f * swell_(224, 0);
     if (S[st_i[0]][sp] == 'x' && chance(45 + busy)) { Key *k = syn(DSTAB, v[0] + (st_i[2] == 2 ? 12 : 0), .7f + .3f * swell_(96, 0), st * 1.3f, .15f * frnd()); for (int i = 1; i < 4; i++) also(k, v[i] - v[0]); for (int i = 1; i < 4; i += 2) heard(T_SYN2, v[i] + 12, 80); }
     if (B[st_i[1]][sp] == 'x') { const int n = fold(v[0], 33) + (sp > 8 && chance(35) ? (chance(50) ? 7 : 10) : 0); syn(DSUB, n, .9f, st * (sp ? 2 : 4), 0); if (sp == 0) heard(T_SYN1, n, 80); }
     if (sp % 4 == 0 && swell_(512, 0) > .35f) syn(THUD, 31, .75f, .1f, 0); if (tick % 128 == 90 && chance(busy)) { static const int M[4] = { 4, 3, 1, 2 }; for (int i = 0; i < 3; i++) { Key *k = syn(NLEAD, fold(root, 60) + low5(M[i] + 1), .42f, st * 2.4f, .3f); k->age = -i * st * 3; heard(T_SYN2, fold(root, 60) + low5(M[i] + 1), 60); } }      /* someone plays three notes in another room */
     windto = .12f;
 }
-static void gam(int kind, int deg, int lo, float vel, float pan, int t) { int o = 0, d = deg; while (d < 0) d += 5, o--; while (d > 4) d -= 5, o++; const int r = fold(PJ.g[G_ROOT], lo); metal(kind, r + PELT[d] + 12 * o, vel, pan); if (t) heard(t, r + PEL[d] + 12 * o, vel * 110); }
+static void gam(int kind, int deg, int lo, float vel, float pan, int t) { int o = 0, d = deg; while (d < 0) d += 5, o--; while (d > 4) d -= 5, o++; const int r = fold(key_(), lo); metal(kind, r + PELT[d] + 12 * o, vel, pan); if (t) heard(t, r + PEL[d] + 12 * o, vel * 110); else amb_loop[1].dot[tick % 64] = 1; }
 static void gamelan(int busy)
 {
     static const int K[4][8] = { { 0, 1, 2, 1, 0, 1, 2, 0 }, { 2, 1, 0, 2, 1, 0, 1, 2 }, { 0, 2, 1, 0, 2, 1, 0, 1 }, { 1, 0, 1, 2, 1, 2, 0, 1 } }; const int sp = tick % 64, cyc = tick / 64;
     if (tick == 0) { int d = 0; for (int i = 0; i < 8; i++) { line[i] = d; d += (chance(50) ? 1 : -1) * (chance(25) ? 2 : 1); d = d < -1 ? 1 : d > 5 ? 3 : d; } line[0] = 0; st_i[0] = pick(4); } else if (sp == 0) { line[1 + pick(7)] = pick(6); if (cyc % 4 == 0) st_i[0] = pick(4); }
-    const int d = line[sp / 8]; if (sp == 0) { const int r = fold(PJ.g[G_ROOT], 48), v[4] = { r, r + 3, r + 7, r + 13 }; name(v); }
+    const int d = line[sp / 8]; if (sp == 0) { const int r = fold(key_(), 48), v[4] = { r, r + 3, r + 7, r + 13 }; name(v); }
     if (sp == 0) gam(GONG, 0, 31, .95f, 0, T_SYN1); if (sp == 32) gam(GONG, 3, 31, .5f, .2f, T_SYN1); if (sp == 48 && chance(70)) gam(GONG, 0, 43, .35f, -.3f, 0);
     if (sp % 16 == 0) gam(BAR, d, 43, .75f, -.2f, 0); if (sp % 8 == 0) gam(BAR, d, 55, .70f, .2f, T_SYN2); if (sp % 8 == 4 && chance(30 + busy / 2)) gam(POT, d + (chance(50) ? 1 : 0), 55, .45f, -.4f, 0);
     const float sw = .25f + .75f * swell_(256, .1f); const int k = K[st_i[0]][tick % 8]; if (chance(35 + busy)) { const int n = d + k; if (k != 2) gam(BAR, n, 67, (tick & 1 ? .22f : .28f) * sw + .06f, -.65f, tick % 4 == 2 ? T_SYN2 : 0); if (k != 0 && chance(80)) gam(BAR, n, 67, .22f * sw + .05f, .65f, 0); }      /* the fast line: one player has the lower two notes, the other the upper two */
@@ -100,7 +100,7 @@ static void gamelan(int busy)
 }
 static void drive(int busy)
 {
-    static const int UP[4][8] = { { 0, 1, 2, 3, 2, 1, 2, 3 }, { 0, 2, 1, 3, 0, 2, 1, 3 }, { 3, 2, 1, 0, 1, 2, 3, 2 }, { 0, 1, 2, 0, 1, 2, 3, 1 } }; const int root = PJ.g[G_ROOT], sp = tick % 32, pace = pace_(); const float st = eng_step_len() / SR; static int v[4];
+    static const int UP[4][8] = { { 0, 1, 2, 3, 2, 1, 2, 3 }, { 0, 2, 1, 3, 0, 2, 1, 3 }, { 3, 2, 1, 0, 1, 2, 3, 2 }, { 0, 1, 2, 0, 1, 2, 3, 1 } }; const int root = key_(), sp = tick % 32, pace = pace_(); const float st = step_len() / SR; static int v[4];
     if (tick % (pace * 8) == 0) { prog = pick(4); st_i[0] = pick(4); } if (tick % pace == 0) { voicing(v, MIN4[prog][chd++ % 4], root, 50); if (tick % (pace * 4) == 0) rounds++; for (int i = 0; i < 4; i++) syn(NPAD, v[i], .9f, pace * st * .9f, i & 1 ? .7f : -.7f); heard(T_SYN1, fold(v[0], 33), 80); }
     want_.steps = 3; want_.fb = .45f; sweep = .7f + .9f * swell_(256, 0); const int low = fold(root + MIN4[prog][(chd + 3) % 4][0], 33);
     if (tick % 2 == 0) syn(NBASS, low + (sp == 30 && chance(50) ? 12 : 0), tick % 4 ? .85f : .55f, st * 1.4f, 0); if (tick % 4 == 0) syn(THUD, 33, .6f, .1f, 0);
@@ -110,7 +110,7 @@ static void drive(int busy)
 static void lost(int busy)
 {
     static const int C[4][4][4] = { { { 0, 4, 7, 11 }, { 9, 12, 16, 19 }, { 2, 5, 9, 12 }, { 7, 11, 14, 17 } }, { { 0, 4, 7, 14 }, { 2, 6, 9, 12 }, { 5, 9, 12, 16 }, { 0, 4, 7, 11 } }, { { 5, 9, 12, 16 }, { 5, 8, 12, 14 }, { 0, 4, 7, 11 }, { 7, 11, 14, 17 } }, { { 0, 4, 7, 11 }, { 4, 7, 11, 14 }, { 5, 9, 12, 16 }, { 5, 8, 12, 14 } } };
-    const int root = PJ.g[G_ROOT], sp = tick % 32, pace = pace_(), base = fold(root, 60); const float st = eng_step_len() / SR; static int v[4]; want_.wow = 1; want_.hiss = 1; want_.dust = .35f; if (tick == 0) { prog = pick(4); phrase(); }
+    const int root = key_(), sp = tick % 32, pace = pace_(), base = fold(root, 60); const float st = step_len() / SR; static int v[4]; want_.wow = 1; want_.hiss = 1; want_.dust = .35f; if (tick == 0) { prog = pick(4); phrase(); }
     if (tick % pace == 0) { if (chd && chd % 8 == 0) prog = pick(4); voicing(v, C[prog][chd++ % 4], root, 50); for (int i = 1; i < 4; i++) play(PAD, v[i], .55f, pace * st * .9f, i & 1 ? .4f : -.4f); }
     const int *c = C[prog][(chd + 3) % 4]; if (sp == 0 && tick) { rounds++; breath = rounds % 4 == 3; if (rounds % 8 == 0) phrase(); }
     if (sp % 16 == 0 || (sp % 16 == 10 && chance(busy))) { const int n = fold(root + c[0], 38) + (sp % 16 ? 7 : 0); syn(LBASS, n, .85f, st * 3, 0); if (sp == 0) heard(T_SYN1, n, 80); } if (tick % 4 == 2 || (tick % 4 == 0 && chance(busy))) { const int i = tick / 2 % 4; syn(LKEYS, v[i], .5f, st * 1.5f, .3f); }
@@ -120,7 +120,7 @@ static void lost(int busy)
 static void jungle(int busy)
 {
     static const int C[4][4][5] = { { { 0, 3, 7, 10, 14 }, { 8, 12, 15, 19, 22 }, { 5, 8, 12, 15, 19 }, { 10, 14, 17, 21, 24 } }, { { 0, 7, 10, 14, 15 }, { 3, 7, 10, 14, 17 }, { 8, 12, 15, 19, 22 }, { 5, 8, 12, 15, 19 } }, { { 5, 8, 12, 15, 19 }, { 0, 3, 7, 10, 14 }, { 8, 12, 15, 19, 22 }, { 3, 7, 10, 14, 17 } }, { { 0, 3, 7, 10, 17 }, { 8, 12, 15, 19, 22 }, { 0, 3, 7, 10, 14 }, { 5, 8, 12, 15, 19 } } };
-    const int root = PJ.g[G_ROOT], sp = tick % 32, pace = pace_() * 2; const float st = eng_step_len() / SR; static int v[4]; if (tick == 0) prog = pick(4); want_.steps = 3; want_.fb = .55f; sweep = .6f + 1.2f * swell_(320, .1f);
+    const int root = key_(), sp = tick % 32, pace = pace_() * 2; const float st = step_len() / SR; static int v[4]; if (tick == 0) prog = pick(4); want_.steps = 3; want_.fb = .55f; sweep = .6f + 1.2f * swell_(320, .1f);
     if (tick % pace == 0) { if (chd && chd % 8 == 0) prog = pick(4); voicing(v, C[prog][chd++ % 4] + 1, root, 55); for (int i = 0; i < 4; i++) syn(JPAD, v[i], .95f, pace * st * .93f, i & 1 ? .8f : -.8f); play(SING, v[2], .30f, pace * st * .8f, -.3f); play(SING, v[3], .30f, pace * st * .8f, .3f); }
     const int *c = C[prog][(chd + 3) % 4], low = fold(root + c[0], 31); if (sp == 0 || sp == 11 || (sp == 22 && chance(60)) || (sp == 28 && chance(busy))) { const int n = low + (sp == 22 ? 7 : sp == 28 ? 10 : 0); syn(JSUB, n, .9f, st * (sp == 28 ? 2.5f : 7), 0); if (sp == 0) heard(T_SYN1, n, 80); }
     if (sp == 0) { st_i[0] = chance(busy + 25) ? 2 + pick(8) * 2 : -1; st_i[1] = 9 + pick(4); st_i[2] = chance(50) ? 3 : 2; } if (st_i[0] >= 0 && sp >= st_i[0] && sp < st_i[0] + 4 * st_i[2] && (sp - st_i[0]) % st_i[2] == 0) { const int n = suit(fold(root, 57) + low5(st_i[1] - (sp - st_i[0]) / st_i[2]), c, root, 0); syn(JTWK, n, .75f, .06f, .5f * frnd()); heard(T_SYN2, n, 85); }      /* four drops, falling */
@@ -128,7 +128,7 @@ static void jungle(int busy)
 }
 static void sea(int busy)
 {
-    static const int C[5][4] = { { 0, 7, 10, 15 }, { 5, 12, 15, 20 }, { 0, 7, 12, 14 }, { 8, 15, 19, 24 }, { 3, 10, 14, 19 } }; const int root = PJ.g[G_ROOT], pace = pace_() * 2; const float st = eng_step_len() / SR; static int v[4], bub, next; want_.steps = 3; want_.fb = .62f; sweep = .7f + .8f * swell_(400, 0);
+    static const int C[5][4] = { { 0, 7, 10, 15 }, { 5, 12, 15, 20 }, { 0, 7, 12, 14 }, { 8, 15, 19, 24 }, { 3, 10, 14, 19 } }; const int root = key_(), pace = pace_() * 2; const float st = step_len() / SR; static int v[4], bub, next; want_.steps = 3; want_.fb = .62f; sweep = .7f + .8f * swell_(400, 0);
     if (tick == 0) { next = 6; bub = 0; } if (tick % pace == 0) { voicing(v, C[chd++ % 2 ? pick(5) : 0], root, 48); const int n = fold(v[0], 28); syn(SDRONE, n, 1, pace * st, -.3f); syn(SDRONE, n + 7, .6f, pace * st, .4f); play(BASS, n + 12, .45f, 0, 0); for (int i = 0; i < 4; i++) play(PAD, v[i], .55f, pace * st * .8f, i & 1 ? .7f : -.7f); play(SING, v[1], .34f, pace * st * .7f, -.4f); play(SING, v[2], .3f, pace * st * .7f, .4f); heard(T_SYN1, n, 80); }
     if (tick == next) { next += 16 + pick(40 - busy / 4); const int n = fold(root, 74) + (chance(70) ? 0 : 7); syn(SPING, n, .9f, .05f, .5f * frnd()); heard(T_SYN2, n, 95); }
     if (tick % 72 == 40 && chance(55)) { const int n = suit(fold(root, 52) + low5(pick(5)), C[0], root, 1); syn(SWHALE, n, .8f, st * 7, .8f * frnd()); heard(T_SYN2, n, 70); }

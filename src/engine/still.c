@@ -21,9 +21,18 @@
 void (*amb_heard)(int t, int note, int vel);
 static float sine[2049], voice_tab[4][1025]; static int ready;
 enum { EP, GLASS, PIANO, SING, PAD, BASS, PULSE, TRI, CHORD, PIPE, BELL, SYN, METAL };
-typedef struct { int on, type, tab; float ph, ph2, ph3, d, d2, d3, age, gate, e, vel, l, r, rev, lp, lp2, dec, duty, hz[4], at[4]; int nh; const struct Patch_ *p; Svf f; } Key;
+typedef struct { int on, type, tab; float ph, ph2, ph3, d, d2, d3, age, gate, e, vel, l, r, rev, lp, lp2, dec, duty, hz[4], at[4]; int nh, note; const struct Patch_ *p; Svf f; } Key;
 #define KEYS 36
 static Key key[KEYS];
+/* In a song (GROOVE-36) the moods keep to its key. A major mood in a minor song moves to the relative major, and a minor one the other way, so its tunes already fit; whatever is left over goes to the nearest note of the scale */
+static int tick, slow_;                                              /* 1: the song is fast, so the mood goes at half its speed */
+static float step_len(void) { return eng_step_len() * (1 + slow_); }
+static int key_(void)
+{
+    const int r = PJ.g[G_ROOT], m = PJ.g[G_AMOOD], sc = PJ.g[G_SCALE]; if (!still_song || !sc) return r;
+    const int minor = snap_key(sc, 0, 3, 1) == 3, pelog = m == 10, major = m == 5 || m == 6 || m == 7 || m == 8 || m == 12; return (r + (minor ? major ? 3 : pelog ? 7 : 0 : major ? 0 : pelog ? 4 : 9)) % 12;
+}
+static int tune(int n) { if (!still_song || !PJ.g[G_SCALE]) return n; for (int d = 0; d < 6; d++) { if (scale_snap(n - d, -1) == n - d) return n - d; if (scale_snap(n + d, 1) == n + d) return n + d; } return n; }
 static int chance(int pc) { return (int)(rnd() % 100) < pc; }
 static int pick(int n) { return rnd() % n; }
 
@@ -41,8 +50,11 @@ static void tables(void)
 static inline float look(const float *t, int n, float ph) { ph *= n; const int i = (int)ph; return t[i] + (t[i + 1] - t[i]) * (ph - i); }
 static inline float sn(float x) { x -= floorf(x); return look(sine, 2048, x); }
 
-static Key *last_; static void play(int type, int note, float vel, float gate, float pan)
+static Key *last_, mute_; static int row_ = -1;
+static void play(int type, int note, float vel, float gate, float pan)
 {
+    note = tune(note); int tr = row_ >= 0 ? row_ : type == BASS || type == TRI ? T_SYN1 : T_SYN2; row_ = -1; if (type == PAD || type == CHORD || type == SING) amb_loop[1].dot[tick % 64] = 1;
+    if (still_song) { if (!eng_audible(tr)) { last_ = &mute_; memset(&mute_, 0, sizeof mute_); mute_.d = .001f; return; } vel *= PJ.p[tr][P_LEVEL] / 98.f; }
     int b = 0; float q = 1e9f; for (int i = 0; i < KEYS; i++) { const float w = key[i].on ? key[i].e + (key[i].age < .5f ? 9 : 0) : -1; if (w < q) q = w, b = i; }      /* a free one, or the quietest */
     Key *k = last_ = &key[b]; memset(k, 0, sizeof *k); const float hz = 440 * exp2f((note - 69) / 12.f); k->on = 1; k->type = type; k->d = hz / SR; k->d2 = k->d * (type == EP ? 1.0012f : type == GLASS ? 4.001f : type == SING ? 1.0045f : 2); k->d3 = hz * 9 < 9000 ? hz * 9 / SR : 0;
     k->gate = gate; k->vel = vel; k->l = 1 - pan * .7f; k->r = 1 + pan * .7f; k->tab = type == PIANO ? 3 : hz < 170 ? 0 : hz < 290 ? 1 : 2; k->ph2 = type == SING ? rnd() % 1000 / 1000.f : 0; k->dec = exp2f((60 - note) / 20.f);
@@ -99,10 +111,10 @@ static const int MAJ[7] = { 0, 2, 4, 5, 7, 9, 11 }, FIVE[5] = { 0, 2, 4, 7, 9 };
 static int five(int d) { int o = 0; while (d < 0) d += 5, o--; while (d > 4) d -= 5, o++; return FIVE[d] + 12 * o; }
 static int maj(int d) { return MAJ[d % 7] + 12 * (d / 7); }
 static int fold(int n, int lo) { while (n < lo) n += 12; while (n >= lo + 12) n -= 12; return n; }
-static int tick, mode, chd, prog, phr[32], rounds, breath; static float bz[4], wind_, windto, wlp[4];
+static int mode, chd, prog, phr[32], rounds, breath; static float bz[4], wind_, windto, wlp[4];
 static struct { int len, at, note, need, two, three; } tape[10];
-static void heard(int t, int note, int vel) { if (amb_heard) amb_heard(t, note, vel); }
-static void name(const int *n) { static const char *const nn[12] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" }; snprintf(amb_chord, sizeof amb_chord, "%s %s %s %s", nn[n[0] % 12], nn[n[1] % 12], nn[n[2] % 12], nn[n[3] % 12]); }
+static void heard(int t, int note, int vel) { amb_loop[t == T_SYN2 ? 0 : t == T_SYN1 ? 2 : 3].dot[tick % 64] = 1; if (amb_heard) amb_heard(t, tune(note), vel); }
+static void name(const int *n_) { const int n[4] = { tune(n_[0]), tune(n_[1]), tune(n_[2]), tune(n_[3]) }; static const char *const nn[12] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" }; snprintf(amb_chord, sizeof amb_chord, "%s %s %s %s", nn[n[0] % 12], nn[n[1] % 12], nn[n[2] % 12], nn[n[3] % 12]); }
 
 static void phrase(void)                                       /* two bars. -1 = nothing, else a place in the five-note scale. It walks more than it leaps, and comes to rest on the key note or the fifth */
 {
@@ -120,7 +132,7 @@ void still_new(uint32_t seed)
 }
 static void pacific(int busy)
 {
-    static const int PR[4][4] = { { 0, 3, 0, 4 }, { 0, 3, 5, 3 }, { 3, 0, 1, 0 }, { 0, 2, 3, 3 } }, PACE[4] = { 32, 64, 128, 256 }; const int root = PJ.g[G_ROOT], pace = PACE[PJ.g[G_APACE]] / 2, sp = tick % 32, base = fold(root, 51); const float st = eng_step_len() / SR;
+    static const int PR[4][4] = { { 0, 3, 0, 4 }, { 0, 3, 5, 3 }, { 3, 0, 1, 0 }, { 0, 2, 3, 3 } }, PACE[4] = { 32, 64, 128, 256 }; const int root = key_(), pace = PACE[PJ.g[G_APACE]] / 2, sp = tick % 32, base = fold(root, 51); const float st = step_len() / SR;
     if (tick % pace == 0) { const int c = PR[prog][chd++ % 4]; const int v[4] = { fold(root + maj(c), 48), fold(root + maj(c + 2), 55), fold(root + maj(c + 4), 60), fold(root + maj(c + (c == 2 ? 6 : 8)), 64) }; name(v);
         for (int i = 0; i < 4; i++) play(PAD, v[i], .8f, pace * st * .9f, i & 1 ? .5f : -.5f); play(BASS, fold(v[0], 34), .8f, 0, 0); heard(T_SYN1, fold(v[0], 34), 80); if (chd % 16 == 0) prog = pick(4); }
     if (sp == 0 && tick) { rounds++; breath = rounds % 4 == 3 && chance(60); if (chance(45)) { for (int k = 0; k < 9; k++) { const int i = pick(32); if (phr[i] >= 0) { phr[i] += chance(50) ? 1 : -1; if (phr[i] < 2) phr[i] = 3; if (phr[i] > 9) phr[i] = 8; break; } } } if (rounds % 24 == 0) phrase(); }
@@ -138,9 +150,9 @@ static int suit(int n, const int *c, int root, int strong)     /* the note, move
 static void bits(int busy)
 {
     static const int PACE[4] = { 32, 64, 128, 256 }, ROLL[4][8] = { { 0, 1, 2, 3, 4, 3, 2, 1 }, { 0, 2, 1, 3, 2, 4, 3, 1 }, { 4, 3, 2, 1, 0, 1, 2, 3 }, { 0, 2, 4, 2, 1, 3, 4, 3 } }; static const float DUTY[3] = { .125f, .25f, .5f }; static int roll, tone, back[4], at_[4];
-    const int root = PJ.g[G_ROOT], pace = PACE[PJ.g[G_APACE]] / 2, sp = tick % 32, base = fold(root, 60); const float st = eng_step_len() / SR; if (tick == 0) { prog = pick(6); roll = pick(4); tone = pick(2); for (int i = 0; i < 4; i++) back[i] = 0; }
+    const int root = key_(), pace = PACE[PJ.g[G_APACE]] / 2, sp = tick % 32, base = fold(root, 60); const float st = step_len() / SR; if (tick == 0) { prog = pick(6); roll = pick(4); tone = pick(2); for (int i = 0; i < 4; i++) back[i] = 0; }
     if (tick % pace == 0) { if (chd && chd % 8 == 0) { prog = pick(6); roll = pick(4); tone = pick(2); } chd++; const int *c = CH8[prog][(chd - 1) % 4]; const int v[4] = { fold(root + c[0], 48), fold(root + c[1], 55), fold(root + c[2], 60), fold(root + c[3], 64) }; name(v);
-        Key *k = chip(CHORD, v[1], .9f, pace * st - .5f, chd & 1 ? .45f : -.45f, .5f); k->hz[1] *= exp2f((v[2] - v[1]) / 12.f); k->hz[2] *= exp2f((v[3] - v[1]) / 12.f); }
+        Key *k = chip(CHORD, v[1], .9f, pace * st - .5f, chd & 1 ? .45f : -.45f, .5f); k->hz[1] *= exp2f((tune(v[2]) - tune(v[1])) / 12.f); k->hz[2] *= exp2f((tune(v[3]) - tune(v[1])) / 12.f); }
     const int *c = CH8[prog][(chd - 1) % 4], low = fold(root + c[0], 33);
     if (sp == 0 || sp == 16 || (sp == 14 && chance(busy)) || (sp == 28 && chance(busy / 2))) { const int n = sp == 28 ? low + 7 + (c[2] - c[0] == 7 ? 0 : -1) : sp == 14 ? low + 12 : low; chip(TRI, n, .9f, st * (sp == 0 ? 11 : sp == 16 ? 9 : 1.6f), 0, 0); if (sp % 16 == 0) heard(T_SYN1, n, 80); }
     if (sp == 0 && tick) { rounds++; breath = rounds % 4 == 3; if (chance(45)) { for (int k = 0; k < 9; k++) { const int i = pick(32); if (phr[i] >= 0) { phr[i] += chance(50) ? 1 : -1; if (phr[i] < 2) phr[i] = 3; if (phr[i] > 9) phr[i] = 8; break; } } } if (rounds % 12 == 0) phrase(); }
@@ -161,7 +173,7 @@ static void newage(int busy)
 {
     static const int CHN[5][4][4] = { { { 0, 7, 14, 16 }, { 5, 12, 16, 19 }, { 9, 12, 16, 19 }, { 7, 12, 14, 19 } }, { { 0, 7, 11, 16 }, { 2, 9, 12, 16 }, { 5, 9, 14, 16 }, { 7, 12, 14, 19 } }, { { 9, 16, 19, 23 }, { 5, 12, 16, 19 }, { 0, 7, 14, 16 }, { 7, 11, 14, 21 } },
         { { 5, 12, 16, 21 }, { 0, 7, 14, 16 }, { 2, 9, 12, 16 }, { 7, 12, 14, 19 } }, { { 0, 7, 14, 16 }, { 10, 14, 17, 21 }, { 5, 9, 12, 19 }, { 0, 7, 12, 14 } } }, PACE[4] = { 32, 64, 128, 256 }, HARP[8] = { 0, 1, 2, 3, 4, 3, 2, 1 };
-    const int root = PJ.g[G_ROOT], pace = PACE[PJ.g[G_APACE]] / 2, sp = tick % 32, base = fold(root, 58); const float st = eng_step_len() / SR; if (tick == 0) { prog = pick(5); rounds = pick(2); pipes_new(); }
+    const int root = key_(), pace = PACE[PJ.g[G_APACE]] / 2, sp = tick % 32, base = fold(root, 58); const float st = step_len() / SR; if (tick == 0) { prog = pick(5); rounds = pick(2); pipes_new(); }
     if (tick % pace == 0) { if (chd && chd % 8 == 0) prog = pick(5); const int *c = CHN[prog][chd++ % 4]; const int v[4] = { fold(root + c[0], 46), fold(root + c[1], 53), fold(root + c[2], 58), fold(root + c[3], 63) }; name(v);
         for (int i = 0; i < 4; i++) play(PAD, v[i], .95f, pace * st * .95f, i & 1 ? .6f : -.6f); play(SING, v[2], .24f, pace * st * .8f, -.4f); play(SING, v[3], .22f, pace * st * .8f, .4f); play(BASS, fold(v[0], 34), .75f, 0, 0); heard(T_SYN1, fold(v[0], 34), 80); }
     const int *c = CHN[prog][(chd + 3) % 4]; if (sp == 0 && tick) { rounds++; if (rounds % 2 == 0 && chance(35)) pipes_new(); }
@@ -173,7 +185,7 @@ static void newage(int busy)
 }
 static void tapes(int busy)
 {
-    const int root = fold(PJ.g[G_ROOT], 48); const float st = eng_step_len() / SR; int new_ = 0; static int now[4];
+    const int root = fold(key_(), 48); const float st = step_len() / SR; int new_ = 0; static int now[4];
     for (int i = 0; i < 10; i++) { const int p = (tick + tape[i].len - tape[i].at) % tape[i].len; if (tape[i].need > busy + 20) continue; int n = -1;
         if (i < 7) { if (p == 0) { n = root + tape[i].note; play(SING, n, .75f, st * (12 + tape[i].len % 9), (i % 2 ? .6f : -.6f) * (1 - i * .08f)); heard(T_SYN1, n, 70); now[i & 3] = n; new_ = 1; if (chance(12)) tape_new(i); } }
         else if (i < 9) { n = p == 0 ? root + tape[i].note : p == 3 ? root + tape[i].two : p == 9 ? root + tape[i].three + 12 : -1; if (n >= 0) { play(PIANO, n, .5f + rnd() % 100 * .002f, 0, i == 7 ? -.35f : .35f); heard(T_SYN2, n, 60); } if (p == 10 && chance(15)) tape_new(i); }
@@ -181,21 +193,23 @@ static void tapes(int busy)
     if (tick == 0) for (int i = 0; i < 4; i++) now[i] = root + tape[i].note + 12; if (new_ || tick == 0) name(now); windto = 0;
 }
 #include "more.h"
+void still_clear(void) { memset(key, 0, sizeof key); memset(echo_b, 0, sizeof echo_b); memset(tape_b, 0, sizeof tape_b); e_on = 0; wind_ = wow_ = dust_ = hiss_ = 0; }
 void still_step(void)
 {
-    if (mode != PJ.g[G_AMOOD]) { mode = PJ.g[G_AMOOD]; tick = 0; chd = 0; } memset(&want_, 0, sizeof want_); want_.steps = 3; want_.fb = .5f; sweep = 1; amb_loop[0].len = 64; amb_loop[0].pos = tick % 64;
+    static int odd; slow_ = still_song && PJ.g[G_BPM] > 116; if (slow_ && (odd ^= 1)) return;
+    if (mode != PJ.g[G_AMOOD]) { mode = PJ.g[G_AMOOD]; tick = 0; chd = 0; } memset(&want_, 0, sizeof want_); want_.steps = 3; want_.fb = .5f; sweep = 1; for (int i = 0; i < 4; i++) { amb_loop[i].len = 64; amb_loop[i].pos = tick % 64; if (tick % 64 == 0) memset(amb_loop[i].dot, 0, 64); }
     const int busy = PJ.g[G_ABUSY] * 100 / 127; if (mode > 8) more[mode - 9](busy); else if (mode == 5) pacific(busy); else if (mode == 7) bits(busy); else if (mode == 8) newage(busy); else tapes(busy); tick++;
 }
 void still_render(float *L_, float *R_, float *rev_, int n)
 {
     float L[CH] = { 0 }, R[CH] = { 0 }, rev[CH] = { 0 };
     const float open = clampf(1 + EV.cx * .8f, .25f, 1.8f); const int here = PJ.g[G_AMB] && EV.playing && PJ.g[G_AMOOD] >= 5; for (int i = 0; i < KEYS; i++) if (key[i].on) { if (!here && key[i].gate > key[i].age) key[i].gate = key[i].age; render(&key[i], L, R, rev, n, open); }
-    wind_ += ((here ? windto : 0) - wind_) * (1 - expf(-n / (3.5f * SR))); if (wind_ > .002f) { const float c1 = 1 - expf(-2 * PI_F * (450 + 900 * wind_) * open / SR), c2 = 1 - expf(-2 * PI_F * 260 / SR); for (int i = 0; i < n; i++) { const float a = frnd(), b = frnd(); wlp[0] += (a - wlp[0]) * c1; wlp[1] += (wlp[0] - wlp[1]) * c2; wlp[2] += (b - wlp[2]) * c1; wlp[3] += (wlp[2] - wlp[3]) * c2; const float g = wind_ * .05f; L[i] += (wlp[0] - wlp[1]) * g; R[i] += (wlp[2] - wlp[3]) * g; rev[i] += (wlp[0] - wlp[1]) * g * .5f; } }
+    wind_ += ((here && (!still_song || eng_audible(T_NOISE)) ? windto : 0) - wind_) * (1 - expf(-n / (3.5f * SR))); if (wind_ > .002f) { const float c1 = 1 - expf(-2 * PI_F * (450 + 900 * wind_) * open / SR), c2 = 1 - expf(-2 * PI_F * 260 / SR); for (int i = 0; i < n; i++) { const float a = frnd(), b = frnd(); wlp[0] += (a - wlp[0]) * c1; wlp[1] += (wlp[0] - wlp[1]) * c2; wlp[2] += (b - wlp[2]) * c1; wlp[3] += (wlp[2] - wlp[3]) * c2; const float g = wind_ * .05f; L[i] += (wlp[0] - wlp[1]) * g; R[i] += (wlp[2] - wlp[3]) * g; rev[i] += (wlp[0] - wlp[1]) * g * .5f; } }
     bus(L, R, rev, n, here); for (int i = 0; i < n; i++) L_[i] += L[i], R_[i] += R[i], rev_[i] += rev[i];
 }
 void amb_play(int note, int vel)                               /* a note from a person or a square, in the sound and the key of the mood */
 {
     if (PJ.g[G_AMOOD] < 5) { eng_trigger(T_SYN2, scale_snap(note, 1), vel, .6f); return; }
-    if (!ready) tables(); if (PJ.g[G_AMOOD] >= 7) note += 7; const int md = PJ.g[G_AMOOD], *const sc = md == 10 ? PEL : md == 9 || md == 11 || md > 12 ? MIN5 : FIVE; for (int i = 0; i < 12; i++) { const int d = (note + 120 - PJ.g[G_ROOT]) % 12; int in = 0; for (int k = 0; k < 5; k++) in |= d == sc[k]; if (in) break; note++; }
-    const float ve = vel / 100.f, pan = .3f * frnd(); static const int voice[15] = { [9] = NLEAD, [11] = NPLUCK, [12] = LLEAD, [13] = JTWK, [14] = SPING }; if (md == 10) { const int d = (note + 120 - PJ.g[G_ROOT]) % 12; for (int k = 0; k < 5; k++) if (PEL[k] == d) metal(BAR, note - d + PELT[k], .3f + .5f * ve, pan); return; } if (md > 8) { syn(voice[md], note, .35f + .6f * ve, md == 9 || md == 12 ? .35f : .08f, pan); return; } if (PJ.g[G_AMOOD] == 7) { chip(PULSE, note, .35f + vel / 220.f, .22f, .3f * frnd(), .25f); return; } if (PJ.g[G_AMOOD] == 8) { play(PIPE, note, .4f + vel / 220.f, .7f, .3f * frnd()); last_->hz[0] = last_->d; return; } play(PJ.g[G_AMOOD] == 5 ? EP : PIANO, note, .3f + vel / 200.f, 0, .3f * frnd());
+    if (!ready) tables(); if (PJ.g[G_AMOOD] >= 7) note += 7; const int md = PJ.g[G_AMOOD], *const sc = md == 10 ? PEL : md == 9 || md == 11 || md > 12 ? MIN5 : FIVE; for (int i = 0; i < 12; i++) { const int d = (note + 120 - key_()) % 12; int in = 0; for (int k = 0; k < 5; k++) in |= d == sc[k]; if (in) break; note++; }
+    const float ve = vel / 100.f, pan = .3f * frnd(); static const int voice[15] = { [9] = NLEAD, [11] = NPLUCK, [12] = LLEAD, [13] = JTWK, [14] = SPING }; if (md == 10) { const int d = (note + 120 - key_()) % 12; for (int k = 0; k < 5; k++) if (PEL[k] == d) metal(BAR, note - d + PELT[k], .3f + .5f * ve, pan); return; } if (md > 8) { syn(voice[md], note, .35f + .6f * ve, md == 9 || md == 12 ? .35f : .08f, pan); return; } if (PJ.g[G_AMOOD] == 7) { chip(PULSE, note, .35f + vel / 220.f, .22f, .3f * frnd(), .25f); return; } if (PJ.g[G_AMOOD] == 8) { play(PIPE, note, .4f + vel / 220.f, .7f, .3f * frnd()); last_->hz[0] = last_->d; return; } play(PJ.g[G_AMOOD] == 5 ? EP : PIANO, note, .3f + vel / 200.f, 0, .3f * frnd());
 }

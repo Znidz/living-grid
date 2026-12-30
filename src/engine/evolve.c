@@ -7,6 +7,7 @@
 #include "engine.h"
 #include "oldskool.h"
 #include "dsp.h"
+int still_song = 0;                                            /* 1 in GROOVE-36: see still.h */
 #include "still.h"                                             /* moods 5 and up (Living Grid) */
 #include <stdio.h>
 #include <stdlib.h>
