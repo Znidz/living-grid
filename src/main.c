@@ -17,8 +17,8 @@
 #include "font_data.h"
 #include "shaders.h"
 #define VERSION "0.2"
-#ifdef __ANDROID__
 #include <unistd.h>
+#ifdef __ANDROID__
 #define ANDROID_ 1
 #else
 #define ANDROID_ 0
@@ -263,6 +263,7 @@ static void finger(int what, SDL_FingerID id, float x, float y)      /* what: 0 
 {
     int f = -1; x *= VW; y *= VH; idle = 0; for (int i = 0; i < 2; i++) if (fg[i].on && fg[i].id == id) f = i;
     if (what == 0) {
+        if (getenv("GRID_debug") || !access("debug", 0)) printf("touch at %.0f, %.0f of %.0f x %.0f, menu %d, buttons %.1f\n", x, y, VW, VH, menu, bar_t);
         for (int i = 0; i < 2 && f < 0; i++) if (!fg[i].on) f = i; if (f < 0) return; fg[f].id = id; fg[f].on = 1; fg[f].used = 0; fg[f].x0 = fg[f].x = x; fg[f].y0 = fg[f].y = y;
         if (menu) { fg[f].used = 1; const int m = menu_at(x, y); if (m >= 0) { row = m; press(B_A); } else if (x < box.x || y < box.y || x > box.x + box.w || y > box.y + box.h) { menu = 0; opts(1); } return; }
         if (bar_t > .2f && y > VH - 76 && y < VH - 20) for (int i = 0; i < 5; i++) if (x >= bar_x(i) - 3 && x < bar_x(i) + 83) { fg[f].used = 1; bar_t = 5; if (i == 0) { menu = 1; row = 0; } else press(i == 1 ? B_Y : i == 2 ? B_R1 : i == 3 ? B_X : B_B); return; }
