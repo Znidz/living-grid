@@ -1,13 +1,11 @@
 Ambient music that writes itself, with a grid of squares that live and die to it. Leave it running, or bend the sound and picture with your fingers, a remote, or sticks and buttons.
 
-**New in 0.5:** five more looks, which makes eleven. Press LOOK on a phone, or L1 and R1 on the R36S.
-- **Video feedback:** a camera pointed at its own television, with the grid inside the grid.
-- **Oil lamp:** a 1960s light show, with coloured ink in every square.
-- **Glass:** translucent tiles of coloured glass, lit from behind.
-- **Prism:** soft beams of light from the edges of the screen, split into rainbows by the tiles.
-- **Mandala:** a palace with four gates, slowly laid out of small tiles, then another laid over it as the first is taken away.
+**New in 0.6:** three more moods, which makes eighteen. Press MOOD on a phone, or Y on a controller or the R36S.
+- **Modular:** warm early synthesizer counterpoint, in the spirit of Wendy Carlos.
+- **Radiophonic:** tape loops, bells and strange tones from an old broadcasting workshop.
+- **Dawn Cassette:** slow drones, zither and soft flute, like a worn new age tape at sunrise.
 
-The Sprites look and the moving rhythm lines are gone.
+There is also a web version, with nothing to install: https://znidz.github.io/living-grid/
 
 **Android phones, tablets and TVs:** `Living-Grid-Android.apk`, for Android 7 or later
 - Download it on the device and open it. Android asks once to allow installs from your browser. If you have an earlier version, remove it first.
