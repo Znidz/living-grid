@@ -1,5 +1,5 @@
 # Builds the Android app on GitHub's computers and tries it in an emulated phone and an emulated television.
-# A tag such as v0.2 also makes the release, with the app and the R36S zip.
+# On main, a version number in src/main.c that is not out yet is then PUBLISHED, with the app and the R36S zip (android/release.sh).
 name: Android
 on:
   workflow_dispatch:
@@ -72,7 +72,8 @@ jobs:
         with: { name: Living-Grid-Android, path: build/Living-Grid-Android.apk, if-no-files-found: error }
   release:
     needs: [ try, apk ]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    concurrency: release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,6 +83,4 @@ jobs:
         with: { name: Living-Grid-Android }
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: |  # the release may have been made by hand already: then only add the files
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Living Grid ${GITHUB_REF_NAME#v} for Android and the R36S" --notes-file docs/release-notes.md
-          gh release upload "$GITHUB_REF_NAME" Living-Grid-Android.apk Living-Grid-R36S.zip --clobber
+        run: bash android/release.sh

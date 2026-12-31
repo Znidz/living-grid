@@ -52,3 +52,7 @@ On Linux, with `pip install ziglang` and the SDL2 and GLES2 development packages
 ## Licence
 
 GPL-3.0-or-later. See [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md).
+
+## Publishing
+
+The version number on `main` is the published one. When a new number in `src/main.c` reaches `main`, GitHub builds and tests everything and then makes the release. Before that, run `./build.sh` for the R36S zip and say what is new in `docs/release-notes.md`. Try things on a `claude/` branch: those are built and tested, never published.
