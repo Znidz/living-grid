@@ -27,7 +27,7 @@ To leave, use Home, or QUIT in the menu.
 2. Copy `Living Grid.sh` and the `livinggrid` folder into `roms/ports` on the card.
 3. Refresh the games list and open Ports > Living Grid.
 
-The buttons are listed in [pack/README.txt](pack/README.txt). SELECT > SPEED TEST takes 80 seconds and writes its results to `livinggrid/log.txt`.
+The buttons are listed in [pack/README.txt](pack/README.txt). SELECT > SPEED TEST takes 70 seconds and writes its results to `livinggrid/log.txt`.
 
 ## What is here
 

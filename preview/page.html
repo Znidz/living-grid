@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Living grid looks</title>
-<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Ten looks (Tiles, Sprites, Ripples, Plasma, Starfield, Mosaic, Kaleidoscope, Video feedback, Oil lamp, Flip-dots) with switchable bloom, rainbow, trails, scanlines, CRT, noise and heartbeat effects, and fifteen moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
+<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Ten looks (Tiles, Ripples, Plasma, Starfield, Mosaic, Kaleidoscope, Video feedback, Oil lamp, Glass, Prism) with switchable bloom, rainbow, trails, scanlines, CRT, noise and heartbeat effects, and fifteen moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
 <style>
@@ -42,7 +42,6 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <h2>The looks</h2>
 <dl>
 <div><dt>Tiles</dt><dd>Soft glowing squares. The plainest version of the idea, and the calmest to leave running.</dd></div>
-<div><dt>Sprites</dt><dd>Each square is born as its own little 8-bit creature, so the screen fills with invaders nobody drew.</dd></div>
 <div><dt>Ripples</dt><dd>Each note drops into dark water and its rings cross the others. The squares are lamps under the surface.</dd></div>
 <div><dt>Plasma</dt><dd>Slow, melting colours. The squares bend them and shine through.</dd></div>
 <div><dt>Starfield</dt><dd>Every star is one of the squares, coming towards you. New notes flare.</dd></div>
@@ -50,7 +49,8 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <div><dt>Kaleidoscope</dt><dd>A slice of the grid, mirrored round and slowly turning.</dd></div>
 <div><dt>Video feedback</dt><dd>A camera pointed at its own television. The grid repeats inside itself, each copy a moment behind, in a slowly twisting tunnel.</dd></div>
 <div><dt>Oil lamp</dt><dd>A 1960s light show. Each square is a glass dish of coloured ink, and the ink runs through to its neighbours when they come alive.</dd></div>
-<div><dt>Flip-dots</dt><dd>An old station sign. Each square is a panel of 16 discs that flip over in a wave.</dd></div>
+<div><dt>Glass</dt><dd>Translucent tiles of coloured glass over a slow light. Living tiles swell and overlap, and their colours mix.</dd></div>
+<div><dt>Prism</dt><dd>Every square is a cut prism. Each note aims a beam from the edge of the screen at its tile, and it leaves as a rainbow. Another light drifts over from above.</dd></div>
 </dl>
 <h2>The newest moods</h2>
 <dl>
@@ -80,7 +80,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <script>{
 const TH=@@THUMBS@@;
 const $=i=>document.getElementById(i),SR=44100,N=12,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
-const NAMES=['Tiles','Sprites','Ripples','Plasma','Starfield','Mosaic','Kaleidoscope','Video feedback','Oil lamp','Flip-dots'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes','8-bit','New Age','Dub','Gamelan','Night Drive','Lost Broadcast','Jungle Dawn','Deep Sea'],K={HUE:0,BPM:1,SLOW:2,CLEAN:3,SOFT:4,OWN:5,C0:6,BIT:15,SKY:19,S0:20,SUN:29,WOB:30,SMEAR:31,RIP:32};
+const NAMES=['Tiles','Ripples','Plasma','Starfield','Mosaic','Kaleidoscope','Video feedback','Oil lamp','Glass','Prism'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes','8-bit','New Age','Dub','Gamelan','Night Drive','Lost Broadcast','Jungle Dawn','Deep Sea'],K={HUE:0,BPM:1,SLOW:2,CLEAN:3,SOFT:4,OWN:5,C0:6,BIT:15,SKY:19,S0:20,SUN:29,WOB:30,SMEAR:31,RIP:32};
 const HEAD=`precision highp float;varying vec2 v;uniform float t,asp,h,lit,space,bass,wind;uniform vec2 dim,px;uniform vec4 fx;uniform float soft,noise;uniform sampler2D cells,cur,prev,trail,glow;
 uniform vec2 tone;uniform vec4 form;uniform vec3 air,c0,c1,c2;uniform float own;
 vec3 pal(float x){vec3 c=.5+.5*cos(6.283*(x+vec3(0.,.33,.67)));float w=.5+.5*cos(6.283*x);c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.5)*.9+vec3(.09,.06,.05),tone.y);c=mix(c,floor(c*2.+.5)*.5,form.x);c=mix(c,mix(mix(c0,c1,smoothstep(0.,.5,w)),c2,smoothstep(.5,1.,w)),own);return mix(c,mix(vec3(.05,.36,.82),vec3(.93,.98,1.),w*w),tone.x);}
@@ -88,15 +88,12 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
 float box(vec2 p,float r){vec2 d=abs(p)-r;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 `;
-// cells: r = how alive, g = colour, b = just hit, a = a number of its own (its creature, or how far it has turned)
+// cells: r = how alive, g = colour, b = just hit, a = a number of its own
 const GRID=`uniform float cell;
 void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);
  if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,hit=k.b;
 `;
-const DRAW=[`float d=box(f,.33+.05*e)-.06;float m=smoothstep(.02,-.02,d);c=m*(q*(.045+e*(.75+.35*(f.y+.5)))+vec3(hit*.55)*smoothstep(.4,.0,length(f)))+q*smoothstep(.03,.0,abs(d))*(.05+.35*e);if(form.y>.01){float fa=f.y>abs(f.x)?.42:f.x>abs(f.y)?.10:-f.x>abs(f.y)?.22:0.,gl=fract(t*.09+hash(id)*3.);c+=form.y*m*(vec3(fa*e)+vec3(1.,.97,.9)*(.25+.75*e)*smoothstep(.09,.0,abs(f.x+f.y*.6+1.-gl*9.)));}if(form.x>.01){vec2 z=floor((f+.5)*10.);float E=floor(e*4.+.5)*.25,B=step(1.,min(z.x,z.y))*step(max(z.x,z.y),8.),hi=max(step(z.x,1.),step(8.,z.y)),lo=max(step(8.,z.x),step(z.y,1.));vec3 w=q*(.05+E*(.62+.38*hi-.34*lo*(1.-hi)))+vec3(.55*E+.2*hit)*step(abs(z.x-3.),.5)*step(abs(z.y-6.),.5)+vec3(.45*floor(hit*3.+.5)/3.);c=mix(c,B*w,form.x);}if(form.z>.01)c=mix(c,q*(smoothstep(.055,.0,abs(d))*(.10+1.15*e)+smoothstep(.16,.0,abs(d))*.30*e+m*.10*e)+vec3(hit*.6)*smoothstep(.05,.0,abs(d)),form.z);if(form.w>.01){float ph=t*1.1+hash(id)*6.28;vec2 p=f;p*=.78;p.y-=.04*sin(ph)*e+.05;float R=.25+.03*sin(ph+1.)*e,D=length(vec2(p.x,p.y*1.15))-R,dm=smoothstep(.05,-.05,D)*smoothstep(-.05,.01,p.y+.02*cos(p.x*48.)),rim=smoothstep(.06,.0,abs(D))*smoothstep(-.02,.02,p.y);float x=p.x+.025*sin(p.y*20.+ph*2.),tn=smoothstep(.34,.05,abs(fract(x*11.)-.5))*smoothstep(R,R*.6,abs(p.x))*smoothstep(-.42,-.04,p.y)*step(p.y,.0);c=mix(c,q*((.06+1.25*e)*(dm*.72+rim*.70+tn*.62)+.35*e*e*smoothstep(.5,.1,length(p)))+vec3(hit*.5)*dm,form.w);}`,
-`vec2 s=floor((f+.5)*10.)-1.;c=q*.03*step(max(abs(f.x),abs(f.y)),.47);if(s.x>=0.&&s.x<8.&&s.y>=0.&&s.y<8.){float mx=s.x<4.?s.x:7.-s.x;float S=floor(k.a*200.),bob=mod(floor(t*1.2+S),2.);
- float on=step(.47+.055*(3.-mx)-.02*(s.y>1.&&s.y<6.?3.:0.),hash(vec2(mx+S*3.,s.y+S*7.)+(s.y<1.5?bob*13.:0.)));if(mx==2.&&s.y==4.)on=0.;if(mx==3.&&s.y>2.&&s.y<6.)on=1.;
- vec2 w=fract((f+.5)*10.)-.5;on*=smoothstep(.52,.42,max(abs(w.x),abs(w.y)));c+=on*(pal(k.g+h+s.y*.025)*(.05+.95*e)+hit*.6);}`];
+const DRAW=[`float d=box(f,.33+.05*e)-.06;float m=smoothstep(.02,-.02,d);c=m*(q*(.045+e*(.75+.35*(f.y+.5)))+vec3(hit*.55)*smoothstep(.4,.0,length(f)))+q*smoothstep(.03,.0,abs(d))*(.05+.35*e);if(form.y>.01){float fa=f.y>abs(f.x)?.42:f.x>abs(f.y)?.10:-f.x>abs(f.y)?.22:0.,gl=fract(t*.09+hash(id)*3.);c+=form.y*m*(vec3(fa*e)+vec3(1.,.97,.9)*(.25+.75*e)*smoothstep(.09,.0,abs(f.x+f.y*.6+1.-gl*9.)));}if(form.x>.01){vec2 z=floor((f+.5)*10.);float E=floor(e*4.+.5)*.25,B=step(1.,min(z.x,z.y))*step(max(z.x,z.y),8.),hi=max(step(z.x,1.),step(8.,z.y)),lo=max(step(8.,z.x),step(z.y,1.));vec3 w=q*(.05+E*(.62+.38*hi-.34*lo*(1.-hi)))+vec3(.55*E+.2*hit)*step(abs(z.x-3.),.5)*step(abs(z.y-6.),.5)+vec3(.45*floor(hit*3.+.5)/3.);c=mix(c,B*w,form.x);}if(form.z>.01)c=mix(c,q*(smoothstep(.055,.0,abs(d))*(.10+1.15*e)+smoothstep(.16,.0,abs(d))*.30*e+m*.10*e)+vec3(hit*.6)*smoothstep(.05,.0,abs(d)),form.z);if(form.w>.01){float ph=t*1.1+hash(id)*6.28;vec2 p=f;p*=.78;p.y-=.04*sin(ph)*e+.05;float R=.25+.03*sin(ph+1.)*e,D=length(vec2(p.x,p.y*1.15))-R,dm=smoothstep(.05,-.05,D)*smoothstep(-.05,.01,p.y+.02*cos(p.x*48.)),rim=smoothstep(.06,.0,abs(D))*smoothstep(-.02,.02,p.y);float x=p.x+.025*sin(p.y*20.+ph*2.),tn=smoothstep(.34,.05,abs(fract(x*11.)-.5))*smoothstep(R,R*.6,abs(p.x))*smoothstep(-.42,-.04,p.y)*step(p.y,.0);c=mix(c,q*((.06+1.25*e)*(dm*.72+rim*.70+tn*.62)+.35*e*e*smoothstep(.5,.1,length(p)))+vec3(hit*.5)*dm,form.w);}`];
 const FS=DRAW.map(d=>HEAD+GRID+d+`}
  gl_FragColor=vec4(c*lit,1.);}`);
 @@LOOKS@@
@@ -145,12 +142,14 @@ function pump(){if(paused)return;const p=now();if(ac&&made&&made<p)ahead=Math.mi
 setInterval(pump,40);
 
 // ---- the picture
-const cv=$('c'),gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:true});let T=0,last=0,hue=.3,bass=0,wind=0,lit=.95,cht=[.75,0,.33,.6],W=8,H=8,full=false,al,en,hu,fl,tu,tt,age,ct,lifeT=0;
+const cv=$('c'),gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:true});let T=0,last=0,hue=.3,bass=0,wind=0,lit=.95,cht=[.75,0,.33,.6],W=8,H=8,full=false,al,en,hu,fl,tu,age,ct,lifeT=0;
 const RF=Math.random,FXN=['Bloom','Trails','Rainbow','Scanlines','CRT tube','Lo-fi noise','Heartbeat'],PRE=NAMES.map(()=>[1,1,1,1,1,1,1]);let fxs=[...PRE[0]];
-function grid(){const tall=cv.height>cv.width;W=full&&!tall?16:8;H=full?(tall?17:12):8;const n=W*H,F=()=>new Float32Array(n);al=new Uint8Array(n);en=F();hu=F();fl=F();tu=F();tt=F();age=F();ct=new Uint8Array(n*4);for(let i=0;i<n;i++){tu[i]=tt[i]=RF()<.5?0:1;if(RF()<.3)born(i,RF()*.3)}}
+function grid(){const tall=cv.height>cv.width;W=full&&!tall?16:8;H=full?(tall?17:12):8;const n=W*H,F=()=>new Float32Array(n);al=new Uint8Array(n);en=F();hu=F();fl=F();tu=F();age=F();ct=new Uint8Array(n*4);for(let i=0;i<n;i++){tu[i]=RF();if(RF()<.3)born(i,RF()*.3)}}
 const at=(x,y)=>((y+H)%H)*W+(x+W)%W;
-function born(i,c){al[i]=1;age[i]=0;hu[i]=c;if(style===1)tu[i]=tt[i]=RF()}
-function hitCell(x,y,c,n=2){if(n>0||RF()<.25){rings.unshift([x+.5,y+.5,0,n>2?1.3:1]);rings.length>8&&rings.pop()}const i=at(x,y);born(i,c);fl[i]=1;for(let k=0;k<n;k++){const j=at(x+(RF()*3|0)-1,y+(RF()*3|0)-1);if(!al[j])born(j,c+.03)}}
+function born(i,c){al[i]=1;age[i]=0;hu[i]=c;tu[i]=RF()}
+/* PRISM's beams: left, right, top and bottom take turns. Each is aimed at a tile, leaves it at an angle, and flares with the note */
+const bms=[0,1,2,3].map(i=>({x:3+i,y:4,X:3+i,Y:4,a:i*1.7,A:i*1.7,p:.3,s:i*9})),BM=new Float32Array(16),BF=new Float32Array(16);let nb=0;
+function hitCell(x,y,c,n=2){if(n>0){const b=bms[nb++&3];b.X=x+.5;b.Y=y+.5;b.A+=(RF()-.5)*1.4;b.p=1}if(n>0||RF()<.25){rings.unshift([x+.5,y+.5,0,n>2?1.3:1]);rings.length>8&&rings.pop()}const i=at(x,y);born(i,c);fl[i]=1;for(let k=0;k<n;k++){const j=at(x+(RF()*3|0)-1,y+(RF()*3|0)-1);if(!al[j])born(j,c+.03)}}
 function live(){const nx=new Uint8Array(al.length),c=new Float32Array(al.length);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let n=0,s=0;const i=at(x,y);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(a||b){const j=at(x+a,y+b);if(al[j]){n++;s+=hu[j]}}nx[i]=al[i]?(n===2||n===3)&&age[i]<9:n===3;c[i]=n?s/n+.025:0}
  for(let i=0;i<al.length;i++){if(nx[i]&&!al[i])born(i,c[i]);else if(al[i]&&!nx[i])al[i]=0;age[i]++}}
 /* with 'Squares play the notes' on, up to three newborn squares sound at each step, and the engine keeps only its chords and bass */
@@ -169,13 +168,14 @@ if(gl){const mk=f=>{const p=gl.createProgram();for(const[k,s]of[[gl.VERTEX_SHADE
 else{$('say').textContent='This browser can\u2019t draw the live picture. The small pictures above show each look.'}
 function draw(p,to,tx,o={}){const U=n=>p.u[n]??(p.u[n]=gl.getUniformLocation(p,n)),f=(n,x)=>gl.uniform1f(U(n),x);gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:cv.width,to?to.h:cv.height);gl.useProgram(p);
  let i=0;for(const k in tx){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tx[k]);gl.uniform1i(U(k),i++)}gl.activeTexture(gl.TEXTURE0);
- const a=cv.width/cv.height;f('t',T);f('asp',a);f('h',hue);f('lit',lit);f('space',cl(R[1],-.5,1));f('bass',bass);f('wind',wind);f('cell',Math.min(a/W,1/H)*(full?1:.97));gl.uniform2f(U('dim'),W,H);gl.uniform2f(U('tone'),clean,lk[K.SOFT]);gl.uniform4fv(U('form'),lk.slice(K.BIT,K.BIT+4));gl.uniform3f(U('air'),lk[K.SKY],lk[K.SUN],lk[K.WOB]);f('own',lk[K.OWN]);for(let i=0;i<3;i++){gl.uniform3fv(U('c'+i),lk.slice(K.C0+3*i,K.C0+3*i+3));gl.uniform3fv(U('s'+i),lk.slice(K.S0+3*i,K.S0+3*i+3))}gl.uniform2f(U('px'),...(o.px||[0,0]));f('keep',o.keep||0);f('beat',.35*fxs[6]*bt);f('soft',o.soft||0);f('noise',o.noise||0);if(o.sq){gl.uniform4fv(U('ring'),RG)}if(o.fx)gl.uniform4fv(U('fx'),o.fx);
+ const a=cv.width/cv.height;f('t',T);f('asp',a);f('h',hue);f('lit',lit);f('space',cl(R[1],-.5,1));f('bass',bass);f('wind',wind);f('cell',Math.min(a/W,1/H)*(full?1:.97));gl.uniform2f(U('dim'),W,H);gl.uniform2f(U('tone'),clean,lk[K.SOFT]);gl.uniform4fv(U('form'),lk.slice(K.BIT,K.BIT+4));gl.uniform3f(U('air'),lk[K.SKY],lk[K.SUN],lk[K.WOB]);f('own',lk[K.OWN]);for(let i=0;i<3;i++){gl.uniform3fv(U('c'+i),lk.slice(K.C0+3*i,K.C0+3*i+3));gl.uniform3fv(U('s'+i),lk.slice(K.S0+3*i,K.S0+3*i+3))}gl.uniform2f(U('px'),...(o.px||[0,0]));f('keep',o.keep||0);f('beat',.35*fxs[6]*bt);f('soft',o.soft||0);f('noise',o.noise||0);if(o.sq){gl.uniform4fv(U('ring'),RG);gl.uniform4fv(U('bm'),BM);gl.uniform4fv(U('bf'),BF)}if(o.fx)gl.uniform4fv(U('fx'),o.fx);
  if(o.hue!=null){const c=Math.cos(o.hue),s=Math.sin(o.hue),k=(1-c)/3,q=Math.sqrt(1/3)*s;gl.uniformMatrix3fv(U('hue'),false,[c+k,k+q,k-q,k-q,c+k,k+q,k+q,k-q,c+k])}gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
 const RG=new Float32Array(32);
 /* what the newer looks need: the squares smoothed and the rings. Only the one in use is worked out */
 function feed(dd){const put=(x,w,h,f,d)=>{gl.bindTexture(gl.TEXTURE_2D,x);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,f,w,h,0,f,gl.UNSIGNED_BYTE,d)};
- if(style===7){const n=W*H*4;if(pst.length!==n*8){pst=new Uint8Array(n*8);for(let i=0;i<8;i++)pst.set(ct,i*n)}if((pT+=dd)>.14){pT%=.14;pst.copyWithin(n,0,n*7)}pst.set(ct,0);put(ptex,W,H*8,gl.RGBA,pst)}
- if(style===3||style===5){const w=2*W+1,h=2*H+1,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x>>1,Y=y>>1,l=[at(X,Y)];if(x&1)l.push(at(X+1,Y));if(y&1)l.push(at(X,Y+1));if(x&y&1)l.push(at(X+1,Y+1));let a=0,b=0,m=l[0];for(const i of l){a+=ct[i*4];b+=ct[i*4+2];if(ct[i*4]>ct[m*4])m=i}const o=(y*w+x)*4;d[o]=a/l.length;d[o+1]=ct[m*4+1];d[o+2]=b/l.length;d[o+3]=255}put(htex,w,h,gl.RGBA,d)}
+ if(style===9){const a=cv.width/cv.height,k=1/(Math.min(a/W,1/H)*(full?1:.97)),hx=a*k/2+.4,hy=k/2+.4,z=Math.min(1,dd*3.2);bms.forEach((b,i)=>{b.x+=(b.X-b.x)*z;b.y+=(b.Y-b.y)*z;b.a+=(b.A-b.a)*z*.6;b.p+=(.34-b.p)*Math.min(1,dd*.9);const w=Math.sin(T*.09+b.s)*.8,ox=W/2+(i===0?-hx:i===1?hx:w*hx),oy=H/2+(i===2?hy:i===3?-hy:w*hy),l=Math.atan2(b.y-oy,b.x-ox)+.55*Math.sin(b.a);BM.set([ox,oy,b.x,b.y],i*4);BF.set([Math.cos(l),Math.sin(l),b.p,.20],i*4)})}
+ if(style===6){const n=W*H*4;if(pst.length!==n*8){pst=new Uint8Array(n*8);for(let i=0;i<8;i++)pst.set(ct,i*n)}if((pT+=dd)>.14){pT%=.14;pst.copyWithin(n,0,n*7)}pst.set(ct,0);put(ptex,W,H*8,gl.RGBA,pst)}
+ if(style===2||style===4){const w=2*W+1,h=2*H+1,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x>>1,Y=y>>1,l=[at(X,Y)];if(x&1)l.push(at(X+1,Y));if(y&1)l.push(at(X,Y+1));if(x&y&1)l.push(at(X+1,Y+1));let a=0,b=0,m=l[0];for(const i of l){a+=ct[i*4];b+=ct[i*4+2];if(ct[i*4]>ct[m*4])m=i}const o=(y*w+x)*4;d[o]=a/l.length;d[o+1]=ct[m*4+1];d[o+2]=b/l.length;d[o+3]=255}put(htex,w,h,gl.RGBA,d)}
  for(const r of rings){r[2]+=dd*2.1;r[3]*=Math.exp(-dd*.42)}RG.fill(0);rings.forEach((r,i)=>RG.set(r,i*4));}
 function frame(ms){requestAnimationFrame(frame);const d=Math.min(.1,(ms-last)/1000||0);last=ms;
  for(const[k,s]of[['L',L],['R',R]]){if(!held[k]){const m=Math.exp(-d/5);s[0]*=m;s[1]*=m}$(k).firstChild.style.transform=`translate(${s[0]*46}px,${-s[1]*46}px)`}
@@ -183,11 +183,11 @@ function frame(ms){requestAnimationFrame(frame);const d=Math.min(.1,(ms-last)/10
  look(Math.min(1,d*.9));
  const wh=lk[K.HUE]+(root-9)*.06+cht[0]*.25+T*.004;hue+=(wh-hue)*Math.min(1,d*.6);if(!frozen&&(lifeT+=dd*(1+L[1]*(L[1]>0?1.6:.75)))>lk[K.SLOW]){lifeT=0;const o=al.slice();live();if(sings){sing(o);if(al.reduce((a,x)=>a+x,0)<al.length*.16)for(let k=0;k<2;k++)hitCell(RF()*W|0,RF()*H|0,(cht[ni++%4]-.4)*.5,4)}}
  /* rings that run outwards from a gong */rips=rips.filter(r=>{r[2]+=dd*3.2;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=at(x,y),q=Math.abs(Math.hypot(x-r[0],y-r[1])-r[2]);if(q<.8)fl[i]=Math.max(fl[i],.8*(1-q/.8)*Math.exp(-r[2]*.16))}return r[2]<Math.max(W,H)*1.2});
- for(let i=0;i<al.length;i++){const w=al[i]?.72+.28*Math.sin(T*.7+i*2.3):0;en[i]+=(w-en[i])*Math.min(1,d*(al[i]?2.6:.9));fl[i]*=Math.exp(-d*2.4);tu[i]+=(tt[i]-tu[i])*Math.min(1,d*4);ct[i*4]=cl(en[i]+fl[i]*.3,0,1)*255;ct[i*4+1]=(hu[i]-Math.floor(hu[i]))*255;ct[i*4+2]=fl[i]*255;ct[i*4+3]=style===1?tu[i]*255:(tu[i]/4-Math.floor(tu[i]/4))*255}
+ for(let i=0;i<al.length;i++){const w=al[i]?.72+.28*Math.sin(T*.7+i*2.3):0;en[i]+=(w-en[i])*Math.min(1,d*(al[i]?2.6:.9));fl[i]*=Math.exp(-d*2.4);ct[i*4]=cl(en[i]+fl[i]*.3,0,1)*255;ct[i*4+1]=(hu[i]-Math.floor(hu[i]))*255;ct[i*4+2]=fl[i]*255;ct[i*4+3]=tu[i]*255}
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ctex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,ct);
- if(style>1)feed(dd);draw(P[style],fb.s,style>1?{cells:ctex,hi:htex,past:ptex}:{cells:ctex},{sq:1});const a=fb['t'+fi],b=fb['t'+(fi^=1)];if(fxs[1])draw(Q.feed,b,{prev:a.x,cur:fb.s.x},{keep:Math.pow(.955+.03*cl(R[1],-1,1)+.022*lk[K.SMEAR]*(1-cl(R[1],0,1)),d*60),hue:(fxs[2]?.05*d*60:.008)*(1-Math.max(clean,lk[K.SKY],lk[K.OWN]*.85))});
+ if(style>0)feed(dd);draw(P[style],fb.s,style>0?{cells:ctex,hi:htex,past:ptex}:{cells:ctex},{sq:1});const a=fb['t'+fi],b=fb['t'+(fi^=1)];if(fxs[1])draw(Q.feed,b,{prev:a.x,cur:fb.s.x},{keep:Math.pow(.955+.03*cl(R[1],-1,1)+.022*lk[K.SMEAR]*(1-cl(R[1],0,1)),d*60),hue:(fxs[2]?.05*d*60:.008)*(1-Math.max(clean,lk[K.SKY],lk[K.OWN]*.85))});
  if(fxs[0]){const src=fxs[1]?b:fb.s;draw(Q.bright,fb.b0,{cur:src.x},{px:[1/src.w,1/src.h]});for(let k=0;k<2;k++){draw(Q.blur,fb.b1,{cur:fb.b0.x},{px:[(1+k)/fb.b0.w,0]});draw(Q.blur,fb.b0,{cur:fb.b1.x},{px:[0,(1+k)/fb.b0.h]})}}
- const pale=Math.max(clean,lk[K.SKY]);if(pale>.01)draw(Q.sky,fb.k,{});const old=1-pale,bk=.35*fxs[6];/* the heartbeat: glow, trails and rainbow dim between beats and swell on them */draw(Q.mix,null,{cur:fb.s.x,trail:b.x,glow:fb.b0.x,sky:fb.k.x},{fx:[fxs[0]*(.6+.55*old)*(1-.5*bk+1.7*bk*bt),fxs[1]*.8*(style===9?.3:1)*(1-.4*pale)*(1-.45*bk+1.1*bk*bt),fxs[2]*(1-.8*pale)*(1-.3*bk+1.2*bk*bt),fxs[3]*.85],soft:fxs[4]*.9,noise:fxs[5]*.8*(1-.4*pale)*(1+.5*lk[K.WOB]),px:[0,cv.height/3]})}
+ const pale=Math.max(clean,lk[K.SKY]);if(pale>.01)draw(Q.sky,fb.k,{});const old=1-pale,bk=.35*fxs[6];/* the heartbeat: glow, trails and rainbow dim between beats and swell on them */draw(Q.mix,null,{cur:fb.s.x,trail:b.x,glow:fb.b0.x,sky:fb.k.x},{fx:[fxs[0]*(.6+.55*old)*(1-.5*bk+1.7*bk*bt),fxs[1]*.8*(1-.4*pale)*(1-.45*bk+1.1*bk*bt),fxs[2]*(1-.8*pale)*(1-.3*bk+1.2*bk*bt),fxs[3]*.85],soft:fxs[4]*.9,noise:fxs[5]*.8*(1-.4*pale)*(1+.5*lk[K.WOB]),px:[0,cv.height/3]})}
 
 // ---- controls
 let sayT;const say=s=>{$('say').textContent=s;clearTimeout(sayT);sayT=setTimeout(()=>$('say').textContent='',2600)};

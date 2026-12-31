@@ -10,7 +10,7 @@ adb shell run-as $P sh -c "'mkdir -p files; touch files/debug'"; [ "$K" = tv ] &
 for t in 1 2 3; do T=40 adb shell am start -W -n $P/.GridActivity 2>&1 | grep -E "Status|TotalTime" && break; echo "the start got stuck, try $t"; adb shell am force-stop $P; sleep 5; done
 sleep 12; adb shell dumpsys window | grep -m1 mCurrentFocus | grep $P || { echo "something else is in front: starting it again"; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 10; }; snap 1; SZ=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SZ%x*}; H=${SZ#*x}; echo "screen $W x $H"
 if [ "$K" = tv ]; then
-  key DPAD_LEFT DPAD_UP DPAD_CENTER; snap 2; key BACK; sleep 1; snap 3; for l in 2 3 4 5 6; do key DPAD_CENTER; [ $l = 2 ] && key DPAD_CENTER; sleep 3; snap look$l; done; key DPAD_DOWN DPAD_CENTER; sleep 1; snap 4; key BACK; sleep 4; snap 5
+  key DPAD_LEFT DPAD_UP DPAD_CENTER; snap 2; key BACK; sleep 1; snap 3; for l in 2 3 4 5 6; do key DPAD_CENTER; sleep 3; snap look$l; done; key DPAD_DOWN DPAD_CENTER; sleep 1; snap 4; key BACK; sleep 4; snap 5
 else
   adb shell input tap $((W/2)) $((H/3)); sleep 1; snap 2; adb shell input swipe $((W/2)) $((H/2)) $((W*9/10)) $((H/3)) 1500; snap 3
   adb shell input tap $((W/10)) $((H*95/100)); sleep 4; snap 4; adb shell input tap $((W/2)) $((H/50)); sleep 1
@@ -18,7 +18,7 @@ else
 fi
 key HOME; sleep 3; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; snap 6
 lk() { adb shell "input tap $((W/2)) $((H/3)); sleep 1; input tap $((W/2)) $((H*95/100))"; sleep 2; }      # the buttons hide after 5 seconds: a touch brings them back, then LOOK
-if [ "$K" = phone ]; then lk; for l in 2 3 4 5 6; do lk; snap look$l; done; adb shell run-as $P grep -q KALEIDOSCOPE files/log.txt || { sleep 12; adb shell run-as $P grep -q KALEIDOSCOPE files/log.txt; } || echo "phone: LOOK DID NOT GET ROUND"; fi
+if [ "$K" = phone ]; then for l in 2 3 4 5 6; do lk; snap look$l; done; adb shell run-as $P grep -q KALEIDOSCOPE files/log.txt || { sleep 12; adb shell run-as $P grep -q KALEIDOSCOPE files/log.txt; } || echo "phone: LOOK DID NOT GET ROUND"; fi
 echo "--- its own log"; adb shell run-as $P cat files/log.txt; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log

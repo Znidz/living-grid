@@ -2,7 +2,7 @@
  * Each one reads the same squares, so the music and the Game of Life drive them all: cells, one dot per square, and hi, the
  * same squares smoothed, with a seamless edge (r = how alive, g = colour, b = just hit). RINGS and SHEETS: how many rings and
  * sheets of stars to draw, fewer on a slow machine; ECHOES: how deep FEEDBACK goes.
- * FEEDBACK, OILLAMP and FLIPDOTS are only in the preview so far. GL( ) turns the text between its brackets into a string. */
+ * FEEDBACK, OILLAMP, GLASS and PRISM are only in the preview so far. GL( ) turns the text between its brackets into a string. */
 #define GL(...) #__VA_ARGS__
 #define TOP GL( \
 uniform sampler2D hi,past;uniform float cell;uniform vec4 ring[RINGS];uniform vec3 cursor; \
@@ -51,11 +51,27 @@ void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g);vec3 c
  vec2 bc=fract(q*1.7+vec2(0.,-t*.05))-.5;float bh=hash(floor(q*1.7+vec2(0.,-t*.05))),br=.07+.13*bh,bd=length(bc-vec2(bh-.5,fract(bh*7.3)-.5)*.5),bub=step(.55,bh)*smoothstep(.05,.0,abs(bd-br))*m; \
  vec3 c=pal(h+.52)*(.035+.02*sin(g.x*.7+t*.2)*sin(g.y*.6-t*.17))+ink*F*.16;c=mix(c,ink*(.34+.42*rg*smoothstep(.4,1.,F)+.30*F),m);c+=ink*rim*m*.55;c*=1.-.55*smoothstep(.05,.0,abs(F-.36));c+=(ink*.5+.2)*bub*.55+vec3(hi2*.38)*m; \
  c*=1.-.62*gl;c+=(pal(h+.1)*.5+.25)*edge*(.19+.30*min(F,1.))+ink*edge*.35*m+vec3(.30)*edge*smoothstep(.1,.5,(fract(g).y-fract(g).x)*.5+.1)*(.15+.5*min(F,1.));c*=.25+.75*in1;gl_FragColor=vec4((c+CU(g)*.7)*lit,1.);})
-/* FLIPDOTS: an old bus or station sign. Each square is a panel of 4 x 4 discs, which turn over one after another when it comes alive or dies */
-#define FLIPDOTS GL(void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g);vec3 c=vec3(0.);if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec2 z=(f-.5)/.91*4.+2.,n=floor(z),w=fract(z)-.5; \
- if(n.x>=0.&&n.y>=0.&&n.x<4.&&n.y<4.){float r=hash(id+7.3),o=r<.33?(n.x+n.y)/6.:r<.66?(n.x+3.-n.y)/6.:length(n-1.5)/2.12,T=.07+.27*o,u=smoothstep(T,T+.09,k.r); \
-  float hb=(k.b-.92+.62*o)*4.5;u=abs(u-smoothstep(1.,.0,abs(hb))*step(.02,k.b));\
-  float a=u*3.14159,wd=max(abs(cos(a)),.07);vec2 ax=vec2(.7071,.7071),y=vec2(dot(w,ax),dot(w,vec2(-ax.y,ax.x)));y.x/=wd;float d=length(y)-.43,m=smoothstep(.05,-.05,d); \
-  vec3 on=pal(floor(k.g*12.+.5)/12.+h);on=on*.98+.12;vec3 of=vec3(.066,.070,.078)+pal(h+.5)*.018;vec3 col=mix(of,on,step(.5,u))*(.80+.28*(w.y-w.x))*(.55+.45*wd);col+=vec3(.10)*smoothstep(.10,.0,abs(d+.05))*step(0.,w.y-w.x)*(.3+u); \
-  col*=1.-.65*smoothstep(.10,.05,length(w-vec2(.30,-.30)));c=vec3(.016,.017,.019)+m*col;}else c=vec3(.004); } \
- vec2 cu=abs(g-cursor.xy-.5);c+=vec3(.8)*cursor.z*step(max(cu.x,cu.y),.5)*step(.45,max(cu.x,cu.y));gl_FragColor=vec4(c*lit,1.);})
+/* GLASS: translucent tiles of coloured glass over a slow light. Living tiles swell until they overlap, and where they do the light goes through both */
+#define GLASS GL(float lamp(vec2 g){float a=sin(g.x*.55+t*.21+1.3*sin(g.y*.40-t*.13)),b=sin(g.y*.62-t*.17+1.1*sin(g.x*.47+t*.11));return .30+.22*(a+b)*.5+.42*pow(.5+.5*sin(g.x*.8+g.y*.8-t*.30+a),6.);} \
+void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,b=floor(g-.5);vec3 T=vec3(1.),gl=vec3(0.),sp=vec3(0.);float A=0.,B=0.;vec2 rf=vec2(0.); \
+ for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 o=b+vec2(float(x),float(y));if(o.x>=0.&&o.y>=0.&&o.x<dim.x&&o.y<dim.y){vec4 k=texture2D(cells,(o+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,sz=.40+.13*e; \
+  vec2 f=g-o-.5;float w=(hash(o)-.5)*.16*e,cs=cos(w),sn=sin(w);f=mat2(cs,-sn,sn,cs)*f;vec2 r=abs(f)-(sz-.09);float d=length(max(r,0.))+min(max(r.x,r.y),0.)-.09,m=smoothstep(.012,-.012,d),bv=smoothstep(-.085,-.01,d)*m; \
+  vec2 n=r.x>r.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y));if(min(r.x,r.y)>0.)n=normalize(r)*sign(f);rf+=n*bv*.55+m*e*.07*vec2(sin(g.y*9.+k.a*40.),cos(g.x*8.+k.a*30.)); \
+  vec3 tn=q*(.30+.75*q)+.03;T*=mix(vec3(1.),mix(tn,vec3(dot(tn,vec3(.4))+.1),.30*(1.-e)),m*(.50+.46*e));A=max(A,m*(.13+.87*e));B+=m*e*(.26+.34*smoothstep(.62,.0,length(f-vec2(-.10,.12))))+m*k.b*.55; \
+  float lt=dot(n,vec2(-.55,.83));sp+=m*bv*(max(lt,0.)*(vec3(.55)+q*.35)*(.22+.78*e)-max(-lt,0.)*.10*q)+m*smoothstep(.016,.0,abs(d+.012))*(q*.5+.25)*(.16+.50*e); \
+  float gs=fract((f.x+f.y*.8)*.5+t*.035+hash(o+3.)*2.);sp+=m*(1.-bv)*vec3(.12)*smoothstep(.0,.03,gs)*smoothstep(.17,.13,gs)*(.25+.75*e); \
+  vec2 u=abs(f-vec2(.14,-.18))-(sz-.16);gl+=q*e*smoothstep(.24,-.10,length(max(u,0.)))*.17;}} \
+ float L=lamp(g+rf);vec3 c=mix(gl*(.5+L)+pal(h+.5)*.02,(L+B)*T,A)+max(sp,vec3(-.05));gl_FragColor=vec4((max(c,0.)+CU(g))*lit,1.);})
+/* PRISM: every square is a cut prism. Four beams come in from the edges of the screen (bm: from, to), each aimed at the tile of a note, and leave it as a rainbow (bf: which way, how bright, how wide). A fifth light passes slowly over them from above */
+#define PRISM GL(uniform vec4 bm[4];uniform vec4 bf[4]; \
+vec3 rb(float x){vec3 c=clamp(abs(fract(x*.80+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);c=mix(c,vec3(dot(c,vec3(.33))),.10);return mix(c,pal(x+h),.55*max(own,tone.x)+.35*tone.y);} \
+vec3 beams(vec2 g){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec4 b=bm[i];vec4 a=bf[i];vec2 D=b.zw-b.xy;float l=length(D);D/=l;vec2 p=g-b.xy;float s=dot(p,D),x=abs(dot(p,vec2(-D.y,D.x))),in1=smoothstep(l+.05,l-.10,s); \
+  c+=vec3(1.,.98,.94)*in1*a.z*(smoothstep(.115,.035,x)*1.05+.030/(x*x*10.+.10)*.75); \
+  vec2 q=g-b.zw;float al=dot(q,a.xy),y=dot(q,vec2(-a.y,a.x))/(.10+max(al,0.)*a.w);if(al>-.1&&abs(y)<1.15)c+=rb(clamp(.5+.5*y,0.,1.))*smoothstep(-.1,.25,al)*smoothstep(1.15,.80,abs(y))*a.z*(.34+1.25/(1.+al*.45));}return c;} \
+void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);vec2 P=dim*.5+dim*.42*vec2(sin(t*.131),sin(t*.173+1.));if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r; \
+  vec2 r=abs(f);float mx=max(r.x,r.y),m=smoothstep(.465,.445,mx),tb=smoothstep(.215,.200,mx);vec2 n=r.x>r.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y)); \
+  vec3 Lt=beams(g+(n*(1.-tb)*.46+tb*vec2(.12,-.09))*m*e);vec2 o=P-id-.5;float dl=length(o),pool=exp(-dl*dl*.16);o/=dl+.3; \
+  float ph=dot(f,o)*1.5+dot(n,o)*.22*(1.-tb)+.5+t*.02+k.a*.35,fc=.5+.5*dot(n,vec2(-.5,.85))*(1.-tb); \
+  vec3 gls=q*(.022+e*(.16+.20*fc))+rb(fract(ph))*(pool*(.12+1.05*e)+.24*e+.75*k.b)*(.35+.65*fc)*(1.-.35*tb)+Lt*(.66+.75*e*(.4+.8*fc)); \
+  float ed=max(smoothstep(.014,.0,abs(mx-.205)),smoothstep(.014,.0,abs(r.x-r.y))*(1.-tb));gls+=(q*.4+.35)*ed*(.05+.30*e+.45*pool*e)+vec3(.45)*smoothstep(.02,.0,abs(mx-.44))*(.10+.45*e)*fc; \
+  c=mix(Lt*.66,gls,m);}else c=beams(g)*.66;vec2 pp=(g-P);c+=vec3(.045,.045,.05)*exp(-dot(pp,pp)*.10);gl_FragColor=vec4((c+CU(g))*lit,1.);})
