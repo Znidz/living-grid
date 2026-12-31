@@ -29,11 +29,11 @@ static float rf(void) { return rand() / (RAND_MAX + 1.f); }
 static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
-enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_LINES, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_QUIT = O_COUNT + !ANDROID_, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
-static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_often[] = { "OFF", "NOW AND THEN", "SOMETIMES", "OFTEN" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
+enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_QUIT = O_COUNT + !ANDROID_, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
+static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
     { "look", "LOOK", look_name, LOOKS, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 0 },
-    { "bloom", "BLOOM", n_amt, 4, 2 }, { "trails", "TRAILS", n_amt, 4, 2 }, { "rainbow", "RAINBOW", n_amt, 4, 2 }, { "scanlines", "SCANLINES", n_amt, 4, 2 }, { "tube", "CRT TUBE", n_amt, 4, 2 }, { "noise", "NOISE", n_amt, 4, 2 }, { "lines", "LINES", n_often, 4, 2 }, { "heartbeat", "HEARTBEAT", n_amt, 4, 2 },
+    { "bloom", "BLOOM", n_amt, 4, 2 }, { "trails", "TRAILS", n_amt, 4, 2 }, { "rainbow", "RAINBOW", n_amt, 4, 2 }, { "scanlines", "SCANLINES", n_amt, 4, 2 }, { "tube", "CRT TUBE", n_amt, 4, 2 }, { "noise", "NOISE", n_amt, 4, 2 }, { "heartbeat", "HEARTBEAT", n_amt, 4, 2 },
     { "wander", "CHANGE BY ITSELF", n_on, 2, 1 }, { "sleep", "SLEEP TIMER", n_sleep, 4, 0 } };
 static float amt(int o) { static const float a[4] = { 0, .4f, .75f, 1.1f }; return a[O[o].v]; }
 static void opts(int save)
@@ -62,7 +62,6 @@ static void audio_cb(void *u, Uint8 *s, int len)
 
 /* ---------------------------------------------------------------- the squares */
 #define MAXC 512
-static struct { int axis, at, end, way, every, slot; float hue; } run_[2]; static int nrun, lnon[7]; static float ln[6][4];      /* the moving highlights */
 static int W = 8, H = 8, curx = 3, cury = 4; static float curt; static unsigned char al[MAXC], ct[MAXC * 4]; static float en[MAXC], hu[MAXC], fl[MAXC], id_[MAXC]; static int age[MAXC], nc;
 static float chd[4] = { .75f, 0, .33f, .6f };                  /* the four notes of the chord, 0..1 round the octave */
 static float L[2], R[2], stick[4]; static int frozen, paused;
@@ -76,7 +75,7 @@ static void grid_size(int *w, int *h)                          /* filling the sc
 {
     const float a = sw > sh ? (float)sw / sh : (float)sh / sw; const int s = a < 1.5f ? 12 : 9, l = cl(s * a + .5f, s, 32); *w = *h = 8; if (O[O_GRID].v) { *w = sw > sh ? l : s; *h = sw > sh ? s : l; }
 }
-static void grid_new(void) { grid_size(&W, &H); nrun = 0; memset(ring, 0, sizeof ring); memset(ln, 0, sizeof ln); memset(lnon, 0, sizeof lnon); memset(al, 0, sizeof al); memset(en, 0, sizeof en); memset(fl, 0, sizeof fl); for (int i = 0; i < W * H; i++) if (rf() < .3f) born(i, rf() * .3f); curx = W / 2 - 1; cury = H / 2; }
+static void grid_new(void) { grid_size(&W, &H); memset(ring, 0, sizeof ring); memset(al, 0, sizeof al); memset(en, 0, sizeof en); memset(fl, 0, sizeof fl); for (int i = 0; i < W * H; i++) if (rf() < .3f) born(i, rf() * .3f); curx = W / 2 - 1; cury = H / 2; }
 static void sing(int x, int y, int vel) { amb_play(52 + x * 28 / W + (y >= H / 2 ? 12 : 0), vel); }
 static struct { int x, y, wait; } song[3]; static int nsong;
 static void live(void)                                         /* Conway's rules, on a grid whose edges join, plus old age so that nothing stands still */
@@ -89,16 +88,12 @@ static void live(void)                                         /* Conway's rules
     if (pop < W * H * .16f) for (int k = 0; k < 2; k++) hit(ri(W), ri(H), colour(), 4);
 }
 
-/* ---------------------------------------------------------------- lines and heartbeat: both move on the engine's own steps (sixteenth notes) */
-static float bt, btto;      /* bt: the heartbeat, 0 to 1, which the glow, trails and rainbow follow */ static const float beatk[4] = { 0, .18f, .35f, .5f }; static int nln, tick;
+/* ---------------------------------------------------------------- heartbeat: it moves on the engine's own steps (sixteenth notes) */
+static float bt, btto;      /* bt: the heartbeat, 0 to 1, which the glow, trails and rainbow follow */ static const float beatk[4] = { 0, .18f, .35f, .5f }; static int tick;
 static void tock(void)
 {
-    static const int gap[4] = { 0, 96, 48, 20 }; tick++;
+    tick++;
     if (O[O_BEAT].v) { if (tick % 4 == 0) btto = tick % 16 ? .85f : 1; if (tick % 4 == 1) btto = fmaxf(btto, .6f); }      /* lub, dub */
-    if (O[O_LINES].v && nrun < 2 && tick % 4 == 0 && ri(gap[O[O_LINES].v] / 4) == 0) { const int ax = ri(2), n = ax ? H : W, w = ri(2); run_[nrun].axis = ax; run_[nrun].at = w ? n - 1 : 0; run_[nrun].end = w ? 0 : n - 1; run_[nrun].slot = 6; run_[nrun].way = w ? -1 : 1; run_[nrun].every = ri(3) ? 1 : 2; run_[nrun++].hue = colour() + .5f; }
-    for (int i = 0; i < nrun; i++) { if (tick % run_[i].every) continue; const int a = run_[i].at, k = a; lnon[run_[i].slot] = 0; float *l = ln[run_[i].slot = nln++ % 6]; lnon[run_[i].slot] = 1; l[0] = run_[i].axis; l[1] = a; l[2] = 1; l[3] = run_[i].hue;
-        if (k >= 0 && k < (run_[i].axis ? H : W)) for (int j = 0; j < (run_[i].axis ? W : H); j++) { const int c = run_[i].axis ? at(j, k) : at(k, j); if (al[c] && fl[c] < .25f) fl[c] = .25f; }      /* squares it passes light up */
-        if (a == run_[i].end) lnon[run_[i].slot] = 0, run_[i--] = run_[--nrun]; else run_[i].at += run_[i].way; }
 }
 
 /* ---------------------------------------------------------------- graphics */
@@ -208,7 +203,7 @@ static void smooth(void)                                       /* the squares at
 static void draw(float d)
 {
     for (int i = 0; i < W * H; i++) { ct[i * 4] = cl(en[i] + fl[i] * .3f, 0, 1) * 255; ct[i * 4 + 1] = (hu[i] - floorf(hu[i])) * 255; ct[i * 4 + 2] = fl[i] * 255; ct[i * 4 + 3] = id_[i] * 255; }
-    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 3 || look == 5) smooth(); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look > 1) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); gUniform4fv(U(p, "ln"), 6, ln[0]); quad();
+    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 3 || look == 5) smooth(); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look > 1) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); quad();
     int src = F_SCENE; const int trails = O[O_TRAIL].v > 0;
     const float bk = beatk[O[O_BEAT].v], bg = 1 - .5f * bk + 1.7f * bk * bt;      /* dims between beats, swells on them */
     const float pale = fmaxf(now_[K_CLEAN], now_[K_SKY]); if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1) + .022f * now_[K_SMEAR] * (1 - cl(R[1], 0, 1)), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - fmaxf(pale, .85f * now_[K_OWN])), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
@@ -315,7 +310,7 @@ static void step(float d)
     static int waspos; if (pos != waspos) { waspos = pos; if (!paused && !frozen) tock(); }
     said_t -= d; curt -= d; if (!fg[0].on) bar_t -= d; menu_in += ((menu ? 1 : 0) - menu_in) * cl(d * 8, 0, 1); if (paused) return;
     for (int i = 0; i < n; i++) { const float c = colour(); if (e[i].t == T_SYN2) hit(cl((e[i].note - 48) / 40.f, 0, .999f) * W, ri(H), c, 2); else if (e[i].t == T_SYN1) { bass = 1; const int x = ri(W), y = ri(H); for (int k = 0; k < 4; k++) hit(x + k % 2, y + k / 2, c, 0); if (now_[K_RIP] > .5f) rip[nrip++ & 3] = (struct Rip) { x + .5f, y + .5f, .01f }; } else for (int k = 0; k < 3; k++) hit(ri(W), ri(H), c + .15f, 0); }
-    look_step(now_, O[O_MOOD].v, warm_ ? cl(d * .9f, 0, 1) : 1); warm_ = 1; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); for (int i = 0; i < 6; i++) if (!lnon[i]) ln[i][2] *= expf(-d * 9); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); for (int i = 0; i < 8; i++) ring[i][2] += dd * 2.1f, ring[i][3] *= expf(-dd * .42f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mood_look[O[O_MOOD].v][K_HUE] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
+    look_step(now_, O[O_MOOD].v, warm_ ? cl(d * .9f, 0, 1) : 1); warm_ = 1; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); for (int i = 0; i < 8; i++) ring[i][2] += dd * 2.1f, ring[i][3] *= expf(-dd * .42f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mood_look[O[O_MOOD].v][K_HUE] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
     if (!frozen && (life += dd * (1 + L[1] * (L[1] > 0 ? 1.6f : .75f))) > mood_look[O[O_MOOD].v][K_SLOW]) { life = 0; live(); }
     for (int k = 0; k < 4; k++) if (rip[k].r > 0) { rip[k].r += dd * 3.2f; for (int i = 0; i < W * H; i++) { const float q = fabsf(hypotf(i % W - rip[k].x, i / W - rip[k].y) - rip[k].r); if (q < .8f) fl[i] = fmaxf(fl[i], .8f * (1 - q / .8f) * expf(-rip[k].r * .16f)); } if (rip[k].r > 40) rip[k].r = 0; }      /* rings that run outwards from a gong */
     for (int i = 0; i < W * H; i++) { const float w = al[i] ? .72f + .28f * sinf(fmod(T, 6283.185) * .7f + i * 2.3f) : 0; en[i] += (w - en[i]) * cl(d * (al[i] ? 2.6f : .9f), 0, 1); fl[i] *= expf(-d * 2.4f); }

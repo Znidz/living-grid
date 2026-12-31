@@ -5,12 +5,11 @@
 "vec3 pal(float x){vec3 c=.5+.5*cos(6.283*(x+vec3(0.,.33,.67)));float w=.5+.5*cos(6.283*x);c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.5)*.9+vec3(.09,.06,.05),tone.y);c=mix(c,floor(c*2.+.5)*.5,form.x);c=mix(c,mix(mix(c0,c1,smoothstep(0.,.5,w)),c2,smoothstep(.5,1.,w)),own);return mix(c,mix(vec3(.05,.36,.82),vec3(.93,.98,1.),w*w),tone.x);}\n" \
 "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}\n"
 static const char *VS = "attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }";
-/* ln: the moving highlights, one row or column thick: which way, which one, how bright (1 = a quarter of full), colour */
 /* cells: one dot per square. r = how alive, g = colour, b = just hit, a = a number of its own (which creature it is) */
-#define GRID HEAD "uniform sampler2D cells; uniform float cell; uniform vec3 cursor; uniform vec4 ln[6];\n" \
+#define GRID HEAD "uniform sampler2D cells; uniform float cell; uniform vec3 cursor;\n" \
 "void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);\n" \
 " if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,hit=k.b;\n"
-#define GRID_END " if(cursor.z>0.&&abs(id.x-cursor.x)<.5&&abs(id.y-cursor.y)<.5)c+=vec3(.8)*cursor.z*step(.43,max(abs(f.x),abs(f.y)))*step(.2,min(abs(f.x),abs(f.y)));}\n if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec4 l=ln[i];if(l.z>.01){float x=(l.x<.5?g.x:g.y)-l.y;if(x>=0.&&x<1.)s=max(s,l.z*mix(pal(l.w+h),vec3(1.),.35+.65*tone.x));}}c+=.25*s;}\n gl_FragColor=vec4(c*lit,1.);}"
+#define GRID_END " if(cursor.z>0.&&abs(id.x-cursor.x)<.5&&abs(id.y-cursor.y)<.5)c+=vec3(.8)*cursor.z*step(.43,max(abs(f.x),abs(f.y)))*step(.2,min(abs(f.x),abs(f.y)));}\n gl_FragColor=vec4(c*lit,1.);}"
 #include "looks.h"
 #define MORE HEAD "uniform sampler2D cells;" TOP "\n"
 #define LOOKS 7

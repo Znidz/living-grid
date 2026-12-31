@@ -19,7 +19,7 @@ L1, R1           the look: Tiles, Sprites, Ripples, Plasma, Starfield,
                  Mosaic or Kaleidoscope
 L2, R2           the music lights the squares, or the squares play the notes
 START            pause
-SELECT           menu: every effect, the moving highlights, the heartbeat,
+SELECT           menu: every effect, the heartbeat,
                  the grid size, the sleep timer, the speed test
 SELECT + START   quit
 
