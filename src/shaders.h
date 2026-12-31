@@ -12,8 +12,8 @@ static const char *VS = "attribute vec2 p; varying vec2 v; void main(){ v=p; gl_
 #define GRID_END " if(cursor.z>0.&&abs(id.x-cursor.x)<.5&&abs(id.y-cursor.y)<.5)c+=vec3(.8)*cursor.z*step(.43,max(abs(f.x),abs(f.y)))*step(.2,min(abs(f.x),abs(f.y)));}\n gl_FragColor=vec4(c*lit,1.);}"
 #include "looks.h"
 #define MORE HEAD "uniform sampler2D cells;" TOP "\n"
-#define LOOKS 6
-static const char *const look_name[LOOKS] = { "TILES", "RIPPLES", "PLASMA", "STARFIELD", "MOSAIC", "KALEIDOSCOPE" };
+#define LOOKS 11
+static const char *const look_name[LOOKS] = { "TILES", "RIPPLES", "PLASMA", "STARFIELD", "MOSAIC", "KALEIDOSCOPE", "VIDEO FEEDBACK", "OIL LAMP", "GLASS", "PRISM", "MANDALA" };
 static const char *const FS_LOOK[LOOKS] = {
 /* TILES */ GRID
 "float R=.27+.05*e;vec2 b=abs(f)-R;float d=length(max(b,0.))+min(max(b.x,b.y),0.)-.06;float m=smoothstep(.02,-.02,d);\n"
@@ -24,7 +24,7 @@ static const char *const FS_LOOK[LOOKS] = {
 "if(form.x>.01){vec2 z=floor((f+.5)*10.);float E=floor(e*4.+.5)*.25,B=step(1.,min(z.x,z.y))*step(max(z.x,z.y),8.),hi=max(step(z.x,1.),step(8.,z.y)),lo=max(step(8.,z.x),step(z.y,1.));vec3 w=q*(.05+E*(.62+.38*hi-.34*lo*(1.-hi)))+vec3(.55*E+.2*hit)*step(abs(z.x-3.),.5)*step(abs(z.y-6.),.5)+vec3(.45*floor(hit*3.+.5)/3.);c=mix(c,B*w,form.x);}\n"
 /* NIGHT DRIVE: a neon tube. DEEP SEA: a jellyfish */
 "if(form.z>.01)c=mix(c,q*(smoothstep(.055,.0,abs(d))*(.10+1.15*e)+smoothstep(.16,.0,abs(d))*.30*e+m*.10*e)+vec3(hit*.6)*smoothstep(.05,.0,abs(d)),form.z);if(form.w>.01){float ph=t*1.1+hash(id)*6.28;vec2 p=f;p*=.78;p.y-=.04*sin(ph)*e+.05;float R=.25+.03*sin(ph+1.)*e,D=length(vec2(p.x,p.y*1.15))-R,dm=smoothstep(.05,-.05,D)*smoothstep(-.05,.01,p.y+.02*cos(p.x*48.)),rim=smoothstep(.06,.0,abs(D))*smoothstep(-.02,.02,p.y);float x=p.x+.025*sin(p.y*20.+ph*2.),tn=smoothstep(.34,.05,abs(fract(x*11.)-.5))*smoothstep(R,R*.6,abs(p.x))*smoothstep(-.42,-.04,p.y)*step(p.y,.0);c=mix(c,q*((.06+1.25*e)*(dm*.72+rim*.70+tn*.62)+.35*e*e*smoothstep(.5,.1,length(p)))+vec3(hit*.5)*dm,form.w);}\n" GRID_END,
-MORE RIPPLES, MORE PLASMA, MORE STARFIELD, MORE MOSAIC, MORE KALEIDOSCOPE };
+MORE RIPPLES, MORE PLASMA, MORE STARFIELD, MORE MOSAIC, MORE KALEIDOSCOPE, MORE FEEDBACK, MORE OILLAMP, MORE GLASS, MORE PRISM, MORE MANDALA };
 static const char *FS_TRAIL = HEAD "uniform sampler2D cur,prev; uniform mat3 hue; uniform float keep,beat;\n"
 "void main(){vec2 p=v-.5;float a=.004*sin(t*.13);p=vec2(p.x-p.y*a,p.y+p.x*a)*(.9915-.004*bass-.014*beat);vec3 o=hue*texture2D(prev,p+.5).rgb*keep-.005,c=texture2D(cur,v).rgb;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(clamp(max(o,c*smoothstep(.15,.6,m)),0.,1.),1.);}";
 /* the sky behind the PACIFIC mood, and the sunrise behind NEW AGE: made small and stretched, which suits clouds */

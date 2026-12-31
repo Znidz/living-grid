@@ -17,7 +17,7 @@
 #include "font_data.h"
 #include "shaders.h"
 #include "moods.h"
-#define VERSION "0.4"
+#define VERSION "0.5"
 #include <unistd.h>
 #ifdef __ANDROID__
 #define ANDROID_ 1
@@ -69,7 +69,10 @@ static int at(int x, int y) { return (y + H) % H * W + (x + W) % W; }
 static float colour(void) { return (chd[nc++ & 3] - .4f) * .5f; }
 static void born(int i, float c) { al[i] = 1; age[i] = 0; hu[i] = c; id_[i] = rf(); }
 static float ring[8][4]; static int nring;      /* RIPPLES: a ring for each note: where, how far out, how strong */
-static void hit(int x, int y, float c, int n) { if (n || rf() < .25f) { float *r = ring[nring++ & 7]; r[0] = x + .5f; r[1] = y + .5f; r[2] = 0; r[3] = n > 2 ? 1.3f : 1; } const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
+static struct Beam { float x, y, X, Y, a, A, p, s; } beam[4] = { { 3, 4, 3, 4, 0, 0, .3f, 0 }, { 4, 4, 4, 4, 1.7f, 1.7f, .3f, 9 }, { 5, 4, 5, 4, 3.4f, 3.4f, .3f, 18 }, { 6, 4, 6, 4, 5.1f, 5.1f, .3f, 27 } }; static int nbeam;      /* PRISM: left, right, top and bottom take turns. Each is aimed at a tile, leaves it at an angle and flares with the note */
+static float md[4] = { 5, 0, 0, 0 }, mt[2];      /* MANDALA: which one, how much of it is drawn, how far it and the last one have turned, and how fast each turns (about half do) */
+static float turn(void) { return rf() < .5f ? 0 : (rf() < .5f ? -1 : 1) * (.03f + .04f * rf()); }
+static void hit(int x, int y, float c, int n) { if (n) { struct Beam *b = &beam[nbeam++ & 3]; b->X = x + .5f; b->Y = y + .5f; b->A += (rf() - .5f) * 1.4f; b->p = 1; if (O[O_LOOK].v == 10) md[1] += .0022f; } if (n || rf() < .25f) { float *r = ring[nring++ & 7]; r[0] = x + .5f; r[1] = y + .5f; r[2] = 0; r[3] = n > 2 ? 1.3f : 1; } const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
 static int sw = 640, sh = 480;                                 /* the screen, in pixels: any shape */
 static void grid_size(int *w, int *h)                          /* filling the screen: 9 squares across the short side (12 if it is nearly square), as many as fit along the long one */
 {
@@ -107,12 +110,12 @@ static void tock(void)
 GLF(X)
 #undef X
 static SDL_Window *win; static SDL_GLContext ctx; static float VW = 640, VH = 480; static int unit = 1;      /* text is laid out on a sheet of VW x VH, which has the shape of the screen. unit: how many pixels make one dot of the old screen */
-enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[LOOKS][2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, t_cells, t_hi, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too, 3 (big screens only) the finished picture at half size as well */
+enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[LOOKS][2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, t_cells, t_hi, t_past, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too, 3 (big screens only) the finished picture at half size as well */
 static GLuint shader(GLenum k, const char *def, const char *src) { const char *s[2] = { def, src }; GLuint h = gCreateShader(k); gShaderSource(h, 2, s, 0); gCompileShader(h); GLint ok; gGetShaderiv(h, GL_COMPILE_STATUS, &ok); if (!ok) { char l[900]; gGetShaderInfoLog(h, 900, 0, l); printf("shader: %s\n", l); } return h; }
 static GLuint prog(const char *vs, const char *def, const char *fs)
 {
     GLuint p = gCreateProgram(); gAttachShader(p, shader(GL_VERTEX_SHADER, "", vs)); gAttachShader(p, shader(GL_FRAGMENT_SHADER, def, fs)); gBindAttribLocation(p, 0, "p"); gLinkProgram(p); GLint ok; gGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) printf("shader link failed\n");
-    gUseProgram(p); static const char *n[] = { "cur", "prev", "trail", "glow", "sky", "hi" }; for (int i = 0; i < 6; i++) gUniform1i(gGetUniformLocation(p, n[i]), i); gUniform1i(gGetUniformLocation(p, "cells"), 0); return p;
+    gUseProgram(p); static const char *n[] = { "cur", "prev", "trail", "glow", "sky", "hi", "past" }; for (int i = 0; i < 7; i++) gUniform1i(gGetUniformLocation(p, n[i]), i); gUniform1i(gGetUniformLocation(p, "cells"), 0); return p;
 }
 static GLuint texture(int w, int h, GLenum f, const void *d, int q)
 {
@@ -145,13 +148,13 @@ static void gl_things(void)                                    /* everything we 
 {
     memset(fb, 0, sizeof fb); memset(p_mix, 0, sizeof p_mix); memset(p_look, 0, sizeof p_look); memset(known, 0, sizeof known);
     gPixelStorei(GL_UNPACK_ALIGNMENT, 1); gClearColor(0, 0, 0, 1); gEnableVertexAttribArray(0);
-    static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST); t_hi = texture(17, 17, GL_RGBA, 0, GL_LINEAR);
+    static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST); t_hi = texture(17, 17, GL_RGBA, 0, GL_LINEAR); t_past = texture(8, 64, GL_RGBA, 0, GL_NEAREST);
     p_trail = prog(VS, "", FS_TRAIL); p_bright = prog(VS, "", FS_BRIGHT); p_blur = prog(VS, "", FS_BLUR); p_txt = prog(VS_TXT, "", FS_TXT);
     p_sky = prog(VS, "", FS_SKY); p_copy = prog(VS, "", FS_COPY);
     targets();
 }
 static GLuint mixer(int i) { if (!p_mix[i]) { char d[120]; snprintf(d, sizeof d, "%s%s%s%s%s", i & 1 ? "#define TRAILS\n" : "", i & 2 ? "#define RAINBOW\n" : "", i & 4 ? "#define TUBE\n" : "", i & 8 ? "#define NOISE\n" : "", i & 16 ? "#define SKY\n" : ""); p_mix[i] = prog(VS, d, FS_MIX); } return p_mix[i]; }      /* made when first needed */
-static GLuint looker(int i, int few) { if (!i) few = 0; if (!p_look[i][few]) p_look[i][few] = prog(VS, few ? "#define RINGS 5\n#define SHEETS 5\n" : "#define RINGS 8\n#define SHEETS 7\n", FS_LOOK[i]); return p_look[i][few]; }
+static GLuint looker(int i, int few) { if (!i) few = 0; if (!p_look[i][few]) p_look[i][few] = prog(VS, few ? "#define RINGS 5\n#define SHEETS 5\n#define ECHOES 4\n" : "#define RINGS 8\n#define SHEETS 7\n#define ECHOES 7\n", FS_LOOK[i]); return p_look[i][few]; }
 static float now_[K_N]; static struct Rip { float x, y, r; } rip[4]; static int nrip;      /* the look of the mood, on its way from one to the next (moods.h) */
 static double T; static float hue = .08f, bass, lit = .9f, menu_in;
 static GLint U(GLuint p, const char *n)                       /* asking the driver where a setting lives is slow, so ask once */
@@ -186,7 +189,7 @@ static void words(void)
     if (!menu && said_t <= 0 && test < 0 && bar_t <= 0) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if (menu) {
         menu_box(); rect(box.x, box.y, box.w, box.h, -1, -1, 0, 0); ink(0, .02f, .05f, .78f);
-        for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * 420, y = box.y + 10 + i % box.rows * box.rh; if (i == row) { rect(x + 8, y, 404, box.rh - 1, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } const float ty = y + (box.rh - 16) / 2; text(x + 20, ty, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(x + 180, ty, O[i].names[O[i].v]); if (i == M_TEST) text(x + 180, ty, "70 SECONDS"); ink(.85f, 1, .95f, 1); }
+        for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * 420, y = box.y + 10 + i % box.rows * box.rh; if (i == row) { rect(x + 8, y, 404, box.rh - 1, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } const float ty = y + (box.rh - 16) / 2; text(x + 20, ty, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(x + 180, ty, O[i].names[O[i].v]); if (i == M_TEST) text(x + 180, ty, "2 MINUTES"); ink(.85f, 1, .95f, 1); }
         const char *s = touch_ui ? "TAP TO CHANGE   TAP OUTSIDE TO CLOSE" : tv ? "LEFT, RIGHT: CHANGE   OK: CHOOSE   BACK: CLOSE" : "LEFT, RIGHT: CHANGE   A: OK   SELECT: CLOSE"; text(VW / 2 - strlen(s) * 4, box.y + box.h - 32, s); ink(.5f, .7f, .75f, 1); }
     else {
         if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.07f, .13f, .18f, .72f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 4, VH - 56, n_bar[i]); ink(.85f, 1, .95f, a); }
@@ -200,10 +203,19 @@ static void smooth(void)                                       /* the squares at
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++, o += 4) { const int X = x / 2, Y = y / 2, l[4] = { at(X, Y), at(X + (x & 1), Y), at(X, Y + (y & 1)), at(X + (x & 1), Y + (y & 1)) }; int a = 0, c = 0, m = l[0]; for (int i = 0; i < 4; i++) { a += ct[l[i] * 4]; c += ct[l[i] * 4 + 2]; if (ct[l[i] * 4] > ct[m * 4]) m = l[i]; } o[0] = a / 4; o[1] = ct[m * 4 + 1]; o[2] = c / 4; o[3] = 255; }
     bind(5, t_hi); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, b);
 }
+/* what the later looks need besides the squares. Only for the look in use */
+static float bm[4][4], bf[4][4]; static unsigned char past[32 * 32 * 4 * 8];
+static void extras(int look, float dd)
+{
+    if (look == 6) { const int n = W * H * 4; static int was; static float pt; if (was != n) { was = n; for (int i = 0; i < 8; i++) memcpy(past + i * n, ct, n); } if ((pt += dd) > .14f) { pt = fmodf(pt, .14f); memmove(past + n, past, n * 7); } memcpy(past, ct, n); bind(6, t_past); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H * 8, 0, GL_RGBA, GL_UNSIGNED_BYTE, past); }      /* VIDEO FEEDBACK: the last 8 states of the squares */
+    if (look == 9) { const float k = 1 / cell(), hx = (float)sw / sh * k / 2 + .4f, hy = k / 2 + .4f, z = cl(dd * 3.2f, 0, 1), tt = fmod(T, 3600); for (int i = 0; i < 4; i++) { struct Beam *b = &beam[i]; if (b->X > W) b->X = W / 2.f; if (b->Y > H) b->Y = H / 2.f; b->x += (b->X - b->x) * z; b->y += (b->Y - b->y) * z; b->a += (b->A - b->a) * z * .6f; b->p += (.34f - b->p) * cl(dd * .9f, 0, 1);
+        const float w = sinf(tt * .09f + b->s) * .8f, ox = W / 2.f + (i == 0 ? -hx : i == 1 ? hx : w * hx), oy = H / 2.f + (i == 2 ? hy : i == 3 ? -hy : w * hy), l = atan2f(b->y - oy, b->x - ox) + .55f * sinf(b->a); bm[i][0] = ox; bm[i][1] = oy; bm[i][2] = b->x; bm[i][3] = b->y; bf[i][0] = cosf(l); bf[i][1] = sinf(l); bf[i][2] = b->p; bf[i][3] = .20f; } }
+    if (look == 10) { md[1] += dd / 75; md[2] += dd * mt[0]; md[3] += dd * mt[1]; if (md[1] > 1.06f) { md[0] = (int)(md[0] + 1) % 97; md[1] = 0; md[3] = md[2]; md[2] = 0; mt[1] = mt[0]; mt[0] = turn(); } }
+}
 static void draw(float d)
 {
     for (int i = 0; i < W * H; i++) { ct[i * 4] = cl(en[i] + fl[i] * .3f, 0, 1) * 255; ct[i * 4 + 1] = (hu[i] - floorf(hu[i])) * 255; ct[i * 4 + 2] = fl[i] * 255; ct[i * 4 + 3] = id_[i] * 255; }
-    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 2 || look == 4) smooth(); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); quad();
+    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 2 || look == 4) smooth(); extras(look, d * (1 + R[0] * .7f)); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); if (look == 9) gUniform4fv(U(p, "bm"), 4, bm[0]), gUniform4fv(U(p, "bf"), 4, bf[0]); if (look == 10) gUniform4fv(U(p, "md"), 1, md); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); quad();
     int src = F_SCENE; const int trails = O[O_TRAIL].v > 0;
     const float bk = beatk[O[O_BEAT].v], bg = 1 - .5f * bk + 1.7f * bk * bt;      /* dims between beats, swells on them */
     const float pale = fmaxf(now_[K_CLEAN], now_[K_SKY]); if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1) + .022f * now_[K_SMEAR] * (1 - cl(R[1], 0, 1)), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - fmaxf(pale, .85f * now_[K_OWN])), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
@@ -232,6 +244,7 @@ static void test_step(void)                                     /* TILES at its 
 }
 static void change(int o, int by)
 {
+    if (o == O_LOOK && test < 0) log_line("ran");      /* so the log has every look that was on, however briefly */
     O[o].v = (O[o].v + by + O[o].n) % O[o].n; if (o == O_LOOK && lookq[O[o].v] && lookq[O[o].v] != quality + 1) quality = lookq[O[o].v] - 1, targets(); if (o == O_MOOD) mood(O[o].v); if (o == O_GRID) grid_new(); if (o == O_SLEEP) { lock(1); PJ.g[G_ASLEEP] = O[o].v; lock(0); }
 }
 static void press(int b)
@@ -325,7 +338,7 @@ int main(int argc, char **argv)
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1"); SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
 #endif
     if (touch_ui) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
-    setvbuf(stdout, 0, _IOLBF, 0); printf("Living Grid %s\n", VERSION); srand(getenv("SEED") ? atoi(getenv("SEED")) : time(0)); opts(0); for (int i = 0; i < O_COUNT; i++) { char k[32]; snprintf(k, sizeof k, "GRID_%s", O[i].key); if (getenv(k)) O[i].v = abs(atoi(getenv(k))) % O[i].n; }
+    setvbuf(stdout, 0, _IOLBF, 0); printf("Living Grid %s\n", VERSION); srand(getenv("SEED") ? atoi(getenv("SEED")) : time(0)); opts(0); md[0] = ri(97); mt[0] = turn(); for (int i = 0; i < O_COUNT; i++) { char k[32]; snprintf(k, sizeof k, "GRID_%s", O[i].key); if (getenv(k)) O[i].v = abs(atoi(getenv(k))) % O[i].n; }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) { printf("SDL: %s\n", SDL_GetError()); return 1; }
     if (!gl_init(windowed)) return 1;
     audio_lock = lock; amb_heard = heard; project_new(); eng_init(); PJ.g[G_AMB] = 1; PJ.g[G_ADRUM] = 0; PJ.g[G_APACE] = 1; PJ.g[G_ASLEEP] = 0; PJ.g[G_AMOOD] = O[O_MOOD].v; root = ri(12); PJ.g[G_ROOT] = root; amb_new(rand()); eng_play(0); grid_new(); if (getenv("QUALITY")) { quality = atoi(getenv("QUALITY")); targets(); }

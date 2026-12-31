@@ -2,7 +2,7 @@
  * Each one reads the same squares, so the music and the Game of Life drive them all: cells, one dot per square, and hi, the
  * same squares smoothed, with a seamless edge (r = how alive, g = colour, b = just hit). RINGS and SHEETS: how many rings and
  * sheets of stars to draw, fewer on a slow machine; ECHOES: how deep FEEDBACK goes.
- * FEEDBACK, OILLAMP, GLASS, PRISM and MANDALA are only in the preview so far. GL( ) turns the text between its brackets into a string. */
+ * GL( ) turns the text between its brackets into a string. */
 #define GL(...) #__VA_ARGS__
 #define TOP GL( \
 uniform sampler2D hi,past;uniform float cell;uniform vec4 ring[RINGS];uniform vec3 cursor; \

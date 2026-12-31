@@ -1,6 +1,13 @@
 Ambient music that writes itself, with a grid of squares that live and die to it. Leave it running, or bend the sound and picture with your fingers, a remote, or sticks and buttons.
 
-**New in 0.4:** five more looks: Ripples, Plasma, Starfield, Mosaic and Kaleidoscope. They work with all fifteen moods and every effect. Press LOOK on a phone, or L1 and R1 on the R36S.
+**New in 0.5:** five more looks, which makes eleven. Press LOOK on a phone, or L1 and R1 on the R36S.
+- **Video feedback:** a camera pointed at its own television, with the grid inside the grid.
+- **Oil lamp:** a 1960s light show, with coloured ink in every square.
+- **Glass:** translucent tiles of coloured glass, lit from behind.
+- **Prism:** beams of light from the edges of the screen, split into rainbows by the tiles.
+- **Mandala:** a palace with four gates, slowly drawn, then another drawn over it as the first fades.
+
+The Sprites look and the moving rhythm lines are gone.
 
 **Android phones, tablets and TVs:** `Living-Grid-Android.apk`, for Android 7 or later
 - Download it on the device and open it. Android asks once to allow installs from your browser. If you have an earlier version, remove it first.
