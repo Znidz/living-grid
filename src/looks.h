@@ -75,20 +75,38 @@ void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec
   vec3 gls=q*(.022+e*(.16+.20*fc))+rb(fract(ph))*(pool*(.12+1.05*e)+.24*e+.75*k.b)*(.35+.65*fc)*(1.-.35*tb)+Lt*(.66+.75*e*(.4+.8*fc)); \
   float ed=max(smoothstep(.014,.0,abs(mx-.205)),smoothstep(.014,.0,abs(r.x-r.y))*(1.-tb));gls+=(q*.4+.35)*ed*(.05+.30*e+.45*pool*e)+vec3(.45)*smoothstep(.02,.0,abs(mx-.44))*(.10+.45*e)*fc; \
   c=mix(Lt*.66,gls,m);}else c=beams(g)*.66;vec2 pp=(g-P);c+=vec3(.045,.045,.05)*exp(-dot(pp,pp)*.10);gl_FragColor=vec4((c+CU(g))*lit,1.);})
-/* MANDALA: drawn ring by ring from the middle, all its petals at once. Then the next is drawn over it while it fades. The living squares fill the petals. md: which one, how much is drawn, how far it and the last one have turned */
+/* MANDALA: the plan of a palace. A lotus in the middle, a square palace with a T-shaped gate on each of its four sides, then rings of lotus petals, of diamonds and of fire. Its floor is the 64 living squares.
+ * It is drawn from the middle out, on all sides at once. Then the next is drawn over it while it fades. md: which one, how much is drawn, how far it and the last one have turned */
 #define MANDALA GL(uniform vec4 md; \
-vec4 ring1(float r,float a,float j,float sd,float N,float pr){float h1=hash(vec2(sd*1.7+3.,j*2.3+1.)),h2=hash(vec2(j*5.1+2.,sd*3.1)),n=N*(j>3.5||(h2>.6&&j>1.5)?2.:1.),w=.136,q=clamp(pr*8.-j,0.,1.);if(q<=0.||j<0.||j>6.5)return vec4(0.); \
- float A=a*n/6.28318+.5*mod(j,2.),i=floor(A),u=fract(A)-.5,y=r/w-j,pw=6.28318/n*max(r,.02)/w,x=u*pw,d=9.,s=0.,fi=0.; \
- if(h1<.34){float H=1.42,z=clamp(y/H,0.,1.),W0=min(pw*.47,.62)*sin(3.14159*pow(z,.85));d=abs(abs(x)-W0)*.85+step(H,y)*9.+step(y,0.)*9.;s=z;fi=smoothstep(.04,-.06,abs(x)-W0*.80);if(h2<.55){float d2=abs(abs(x)-W0*.48)*.9+step(H*.72,y)*9.+step(y,0.)*9.;d=min(d,d2);}} \
- else if(h1<.52){vec2 c=vec2(x,y-.52);float R=min(.34,pw*.40);d=abs(length(c)-R);d=min(d,length(c)-.05);s=abs(atan(c.x,-c.y))/3.14159;fi=smoothstep(.04,-.05,length(c)-R*.8);} \
- else if(h1<.70){float yy=.18+.78*cos(3.14159*u),sl=2.45*sin(3.14159*u)/pw;d=abs(y-yy)/sqrt(1.+sl*sl);float y2=yy-.24;d=min(d,abs(y-y2)/sqrt(1.+sl*sl));s=1.-abs(u)*2.;fi=smoothstep(.0,.10,y2-y)*step(.05,y);} \
- else if(h1<.86){float yy=.95-1.7*abs(u),sl=1.7/pw,nm=sqrt(1.+sl*sl);d=abs(y-yy)/nm;s=1.-abs(u)*2.;fi=smoothstep(.02,.12,(yy-y)/nm-.05)*step(.05,y);vec2 c=vec2((.5-abs(u))*pw,y-.62);d=min(d,length(c)-.07);} \
- else{d=max(abs(x),max(.08-y,y-.62));vec2 c=vec2(x,y-.80);d=min(d,abs(length(c)-.15));s=clamp(y*.8,0.,1.);fi=smoothstep(.04,-.04,length(vec2(x,y-.36)/vec2(min(pw*.30,.3),.34))-1.);} \
- float rl=abs(y),sr=abs(u)*2.;float on=smoothstep(q+.02,q-.02,s*.92),ln1=smoothstep(.085,.025,d)*on;ln1=max(ln1,smoothstep(.065,.02,rl)*smoothstep(q*2.+.02,q*2.-.02,sr)*.8); \
- float pen=exp(-(s*.92-q)*(s*.92-q)*260.)*smoothstep(.20,.0,d)*step(q,.995);return vec4(ln1,fi*smoothstep(.80,1.,q),pen,i+n*8.);} \
-vec3 mand(vec2 p,float sd,float pr,float tn){float r=length(p);if(r>1.12)return vec3(0.);float a=atan(p.y,p.x)+tn+6.28318*2.,j0=floor(r/.136),hs=hash(vec2(sd,7.7)),N=hs<.25?6.:hs<.6?8.:hs<.8?10.:12.;vec3 c=vec3(0.); \
- for(int k=0;k<2;k++){float j=j0-float(k);vec4 m=ring1(r,a,j,sd,N,pr);if(m.x+m.y+m.z>.003){float i=mod(m.w,8.);vec4 kk=texture2D(cells,(vec2(mod(m.w,dim.x),mod(j+sd*3.,dim.y))+.5)/dim);vec3 q=pal(h+j*.085+hs*.3+mod(i,2.)*.10+kk.g*.35); \
-  c+=q*m.y*(.05+.62*kk.r*kk.r+.5*kk.b)*(1.-.5*float(k))+mix(q,vec3(1.),.30)*m.x*(.64+.30*kk.r)+vec3(1.,.98,.92)*m.z*1.3*clamp(r*5.,.25,1.);}}return c;} \
-void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,p=(v-.5)*vec2(asp,1.)/(min(asp,1.)*.5)*1.03,id=floor(g),f=abs(fract(g)-.5);vec3 c=vec3(0.); \
- if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);float b=max(f.x,f.y);c=pal(k.g+h)*smoothstep(.44,.40,b)*(.028+.17*k.r+.16*k.b);} \
+float ln(float d){return smoothstep(.0100,.0030,d);} float upto(float s,float q){return smoothstep(q+.02,q-.02,s);} float pen(float s,float q){return exp(-(s-q)*(s-q)*300.)*step(.002,q)*step(q,.998);} \
+vec4 cel(float i,float j){return texture2D(cells,(vec2(mod(i,dim.x),mod(j,dim.y))+.5)/dim);} \
+vec3 lotus(float r,float a,float j,float sd,float N,float T,float hh){float h1=hash(vec2(sd*1.7+3.,j*2.3+1.)),q=clamp(T-j,0.,1.),w=.098;if(q<=0.||j<0.||j>1.5)return vec3(0.); \
+ float A=a*N/6.28318+.5*j,i=floor(A),u=fract(A)-.5,y=r/w-j,x=u*6.28318/N*r/w,pw=6.28318/N*r/w,z=clamp(y/1.4,0.,1.),W0=min(pw*.47,.62)*sin(3.14159*pow(z,.85)),o=(step(1.4,y)+step(y,0.))*9.,d=abs(abs(x)-W0)*.85+o; \
+ if(h1<.5)d=min(d,abs(abs(x)-W0*.48)*.9+o+step(1.,y)*9.);else d=min(d,abs(length(vec2(x,y-.72))-.12)); \
+ vec4 k=cel(mod(i,N),j+sd*3.);vec3 c=pal(h+hh+j*.14+k.g*.3);return c*smoothstep(.04,-.06,abs(x)-W0*.8)*(1.-min(o,1.))*smoothstep(.8,1.,q)*(.16+.60*k.r)+(mix(c,vec3(1.),.25)*upto(z,q)*(.42+.3*k.r)+vec3(.8)*pen(z,q)*clamp(r*9.,.2,1.))*smoothstep(.11,.035,d);} \
+vec3 mand(vec2 p,float sd,float pr,float tn){float r=length(p);if(r>1.04)return vec3(0.);float cs=cos(tn),sn=sin(tn),T=pr*8.,hh=hash(vec2(sd,7.7)),h2=hash(vec2(sd,3.1)),h3=hash(vec2(sd,9.4)),a;p=mat2(cs,-sn,sn,cs)*p;a=atan(p.y,p.x)+12.56637;vec3 c=vec3(0.),W=vec3(.85);vec2 e=abs(p),q=e.x<e.y?e:e.yx; \
+ float at=abs(fract(a/6.28318*4.+.5)-.5)*2.,Q=e.x<e.y?(p.y>0.?0.:2.):(p.x>0.?1.:3.);vec3 qc=pal(h+hh+.15+Q*.17); \
+ if(r<.24){float j=floor(r/.098),N=h2<.6?8.:12.;c+=lotus(r,a,j,sd,N,T,hh)+lotus(r,a,j-1.,sd,N,T,hh);} \
+ float s0=clamp((T-1.9)*1.6,0.,1.);if(r<.27){float d=min(abs(r-.244),abs(r-.262));c+=ln(d)*(mix(qc,vec3(1.),.4)*.8*upto(at,s0)+W*pen(at,s0));} \
+ if(r<.76){ \
+  float gw=.055+.02*h3,bw=gw+.065,b=q.y-.445,st=max(q.x-gw,q.y-.62),br=max(q.x-bw,abs(q.y-.598)-.022),S=min(b,min(st,br)); \
+  if(b<0.&&r>.262){vec2 g=p/.11125+4.,id=floor(g),f=abs(fract(g)-.5);vec4 k=cel(id.x,id.y);float lay=max(abs(id.x-3.5),abs(id.y-3.5)),on=smoothstep(0.,.35,T-2.4-lay*.22-at*.3),m=smoothstep(.45,.41,max(f.x,f.y));vec3 t1=mix(qc,pal(k.g+h),.45); \
+   c+=on*(t1*m*(.13+1.0*k.r+.05*mod(lay+.5,2.))+vec3(.35)*k.b*m+mix(qc,vec3(1.),.3)*ln(abs(q.y-q.x)*.7)*.30);} \
+  if(b<0.){float s=clamp((T-3.0),0.,1.),d=h2<.5?abs(q.y-.3337):abs(b+.018);c+=ln(d)*(mix(qc,vec3(1.),.35)*.75*upto(1.-q.x/.45,s)+W*pen(1.-q.x/.45,s))*step(.262,r);} \
+  float s=q.y<.51?.5*(1.-q.x/.485):q.y<.566&&q.x<gw+.05?.5+(q.y-.51)*3.:q.y<.6?.67+q.x/bw*.17:.85+.15*(1.-q.x/(bw+.03)),w=clamp((T-3.4)/1.6,0.,1.),D=min(abs(S),abs(S-.036)),o=upto(s,w); \
+  float bk=step(.0,S)*step(S,.036)*o;vec4 kw=cel(floor(q.x*18.),Q*2.+1.);c+=bk*pal(h+hh+.55+Q*.17)*(.22+.40*kw.r);if(b>0.&&S<0.)c+=qc*o*(.34+.25*bass); \
+  c+=ln(D)*(mix(qc,vec3(1.),.55)*.62*o+W*pen(s,w)); \
+  float u=clamp((T-4.9)*1.8,0.,1.),y1=q.y-.682,y2=q.y-.706,R1=max(q.x-.090,abs(y1)-.0045),R2=max(q.x-.055,abs(y2)-.0045),R3=length(vec2(q.x,q.y-.728))-.010;c+=mix(qc,vec3(1.),.45)*smoothstep(.004,-.002,min(R1,min(R2,R3)))*upto((q.y-.67)*14.,u)*.9; \
+  if(S>.036&&r>.5){vec2 z=vec2(q.x-.33,q.y-.578);float v1=length(vec2(q.x-.25,q.y-.565))-.022;float v2=length(vec2(q.x-.345,q.y-.552))-.015;float dd=min(abs(v1),abs(v2));c+=mix(qc,vec3(1.),.3)*(ln(dd)*.7+.35*step(v1,0.))*smoothstep(0.,1.,(T-5.)*1.5);} \
+ } \
+ if(r>.735){float M=h3<.5?32.:40.,A=a*M/6.28318,i=floor(A),u=fract(A)-.5,ar=u*6.28318/M*r;vec4 k=cel(i,floor(i/8.)+sd);float z,d,q1; \
+  q1=clamp((T-5.2)*.9,0.,1.);z=(r-.755)/.078;if(z>0.&&z<1.){float W0=.066*sqrt(32./M)*sin(3.14159*pow(1.-z,.75)*.5)*sqrt(max(1.-z*z,0.));d=abs(abs(ar)-W0);vec3 lc=pal(h+hh+.35+mod(i,2.)*.16);c+=lc*step(abs(ar),W0)*(.20+.60*k.r)*upto(z,q1*1.05)+ln(d*1.3)*(mix(lc,vec3(1.),.2)*.42*upto(z,q1)+W*pen(z,q1));} \
+  q1=clamp((T-6.)*1.1,0.,1.);z=abs(r-.862);if(z<.024){float sg=mod(i,2.);d=sg>.5?(abs(ar)+z)-.017:length(vec2(ar,z))-.007;c+=mix(pal(h+hh+.62),vec3(1.),.45)*smoothstep(.004,-.003,d)*(.55+.45*k.r)*upto(at,q1);} \
+  q1=clamp(T-6.8,0.,1.);z=(r-.893)/.112;if(z>0.&&z<1.){float A2=a*M/6.28318+.42*sin(z*3.6+t*.5)*z,i2=floor(A2),x=abs(fract(A2)-.5),W0=.47*pow(1.-z,.8);vec4 k2=cel(i2,floor(i2/8.)+sd+2.);vec3 fc=pal(h+hh+mod(i2,4.)*.21);d=abs(x-W0)*.15;float flk=.75+.25*sin(t*2.1+i2*2.4); \
+   c+=fc*step(x,W0)*(.26+.62*k2.r*flk)*(1.-.4*z)*upto(z,q1*1.05)+ln(d*1.3)*(mix(fc,vec3(1.),.2)*.42*upto(z,q1)+W*pen(z,q1));} \
+  float s1=clamp((T-5.)*1.6,0.,1.),s2=clamp((T-5.9)*1.6,0.,1.),s3=clamp((T-6.5)*1.6,0.,1.);vec3 lw=mix(pal(h+hh+.5),vec3(1.),.5); \
+  c+=lw*.50*(ln(abs(r-.748))*upto(at,s1)+ln(abs(r-.836))*upto(at,s2)+ln(abs(r-.889))*upto(at,s3))+W*(ln(abs(r-.748))*pen(at,s1)+ln(abs(r-.836))*pen(at,s2)+ln(abs(r-.889))*pen(at,s3));} \
+ return c;} \
+void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,p=(v-.5)*vec2(asp,1.)/(min(asp,1.)*.5)*1.06,id=floor(g),f=abs(fract(g)-.5);vec3 c=vec3(0.); \
+ if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);float b=max(f.x,f.y);c=pal(k.g+h)*smoothstep(.44,.40,b)*(.028+.17*k.r+.16*k.b)*mix(.35,1.,smoothstep(.95,1.03,length(p)));} \
  float of=1.-smoothstep(.04,.62,md.y);if(of>.004)c+=mand(p,mod(md.x+96.,97.),1.,md.w)*of*of;c+=mand(p,md.x,md.y,md.z);gl_FragColor=vec4((c+CU(g))*lit,1.);})
