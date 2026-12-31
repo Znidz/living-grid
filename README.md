@@ -8,6 +8,11 @@ Ambient music that writes itself, with a grid of 64 squares that live and die to
 
 **Download:** the [Releases page](https://github.com/Znidz/living-grid/releases) has the Android app and the R36S zip.
 
+
+## On the web
+
+`docs/index.html` is the whole of Living Grid as one page, for a phone, a computer or a television's browser: every look and mood, touch, mouse, keyboard and controller. It uses the same engine and the same picture code as the app. To rebuild it, run `preview/build.sh`, then `web/build.sh` (the page round it is `web/page.html`). With GitHub Pages set to the `docs` folder it is a website that can be added to the home screen and opens without a connection. The lettering is VT323, under the licence in `web/vt323-LICENSE.txt`.
+
 ## Install on Android
 
 Download `Living-Grid-Android.apk` on the device and open it. Android asks once to allow installs from your browser. It needs Android 7 or later. The grid fits itself to the screen, whether that is an upright phone, a sideways phone or a big TV.

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Living Grid</title>
+<meta name="claude:search" content="Living Grid: a full-screen ambient music and light toy to leave running. Squares live and die like Conway's Game of Life while original music composes itself. Tap a square to play it, drag to bend the sound and picture, and choose from eleven looks and eighteen moods in the menu. Dark, calm, old television style.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<style>
+@font-face{font-family:VT323;src:url(data:font/woff2;base64,@@FONT@@) format('woff2')}
+*{box-sizing:border-box;min-width:0}html{color-scheme:dark;background:#000}
+body{margin:0;height:100dvh;overflow:hidden;background:#000;color:#d9fff2;font:22px/1.25 VT323,ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}.idle #c{cursor:none}
+button{font:inherit;color:inherit;border:0;border-radius:3px;background:#12212e;min-height:46px;padding:8px 14px;cursor:pointer}
+button:hover{background:#1c3445}button[aria-pressed=true]{background:#2f9e94;color:#00120f}
+:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:radial-gradient(#0009,#000d);cursor:pointer}
+#start h1{font-weight:400;font-size:clamp(56px,15vmin,132px);line-height:.9;margin:0;text-shadow:0 0 28px #3fd0bf99}
+#start p{margin:0;max-width:32ch;color:#b5d8d0}#start button{font-size:28px;min-height:60px;padding:10px 34px;background:#d9fff2;color:#00211c}
+#bar{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;padding:0 8px;transition:opacity .4s}
+#bar button{background:#0c1a25d9;flex:0 1 104px;padding:8px 4px}
+#say{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;transition:opacity .4s}#say span{background:#000a;padding:5px 14px;border-radius:3px}
+.off{opacity:0;pointer-events:none}
+#menu{position:fixed;top:0;right:0;bottom:0;width:min(100%,460px);background:#04111aeb;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+#menu[hidden],#start[hidden]{display:none}
+#top{position:sticky;top:calc(-12px - env(safe-area-inset-top));margin:-12px -18px 0;padding:12px 18px 8px;background:#04111a;display:flex;justify-content:space-between;align-items:center;z-index:1}#top b{font-weight:400;font-size:34px}
+h2{font-weight:400;font-size:26px;margin:22px 0 8px;color:#7fe0d2}
+.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:6px}.many button{padding:6px 4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:6px 0}.row>div{display:flex;gap:4px}.row button{padding:6px 10px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0;color:#b5d8d0}dt{color:#d9fff2}dd{margin:0}
+#menu p{color:#b5d8d0;margin:8px 0}
+@media(max-width:420px){#bar{gap:4px}#bar button{font-size:19px;padding:8px 2px}.row{grid-template-columns:1fr;gap:2px}.row>div button{flex:1}.many{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#bar,#say{transition:none}}
+</style></head><body>
+<canvas id="c" aria-label="The grid. Tap a square to play it."></canvas>
+<div id="say" class="off" aria-live="polite"><span></span></div>
+<nav id="bar" class="off" aria-label="Controls"></nav>
+<div id="start"><h1>Living Grid</h1><p>Music that makes itself, and squares that live and die to it. Leave it running, or touch it.</p><button id="go">Start</button></div>
+<aside id="menu" hidden aria-label="Menu">
+<div id="top"><b>Living Grid</b><button id="close">Close</button></div>
+<h2>Look</h2><div class="many" id="looks"></div>
+<h2>Mood</h2><div class="many" id="moods"></div>
+<h2>Old television</h2><div id="fx"></div>
+<h2>How it runs</h2><div id="opts"></div>
+<h2>How to play it</h2>
+<p>Tap a square to play a note. Drag one finger sideways to darken or brighten, and up or down for busier or sparser. Drag two fingers sideways to change the speed, and up or down for more or less echo. Let go and it drifts back.</p>
+<dl><dt>Arrows, Enter</dt><dd>move and play a square</dd><dt>W A S D</dt><dd>the same as one finger</dd><dt>I J K L</dt><dd>the same as two fingers</dd><dt>M, V</dt><dd>next mood, next look</dd><dt>N</dt><dd>new piece, new key</dd><dt>Z, Space</dt><dd>freeze, pause</dd><dt>F</dt><dd>full screen</dd><dt>Esc</dt><dd>this menu</dd></dl>
+<p>A game controller works too: sticks bend it, A plays, X makes a new piece, Y changes the mood and L1 and R1 the look.</p>
+</aside>
+<script id="wasm" type="text/plain">@@WASM@@</script>
+<script>{
+@@CORE@@
+// ---- the page round it. Everything above comes from preview/page.html, so both always look and sound the same
+const LV=['Off','Low','Medium','High'],AMT=[0,.53,1,1.47],KEY='living-grid',O={look:0,mood:5,lead:0,fill:1,fx:[2,2,2,2,2,2,2],wander:1,sleep:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in O)if(typeof s[k]===typeof O[k])O[k]=s[k];O.look=cl(O.look|0,0,NAMES.length-1);O.mood=cl(O.mood|0,0,MOODS.length-1);O.fx=FXN.map((_,i)=>cl(O.fx[i]??2|0,0,3))}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...O,sleep:0}))}catch{}};
+let sayT,barT,quietT=0,away=0,started=false,sleepAt=0,rough=1;
+const body=document.body,open=()=>!$('menu').hidden;
+const say=s=>{$('say').firstChild.textContent=s;$('say').classList.remove('off');clearTimeout(sayT);sayT=setTimeout(()=>$('say').classList.add('off'),2400)};
+const wake=()=>{quietT=away=0;body.classList.remove('idle');if(!started||open())return;$('bar').classList.remove('off');clearTimeout(barT);barT=setTimeout(()=>{if($('bar').contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return wake();$('bar').classList.add('off');body.classList.add('idle')},5000)};
+// the picture is drawn at a whole fraction of the screen's own dots, so the scanlines stay even
+function size(){const d=devicePixelRatio||1,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(w<2||h<2)return;const k=Math.max(1,Math.round(Math.min(w,h)/640))*rough,x=Math.ceil(w/k),y=Math.ceil(h/k);if(x===cv.width&&y===cv.height)return;const a=W,b=H,t=cv.width/cv.height;cv.width=x;cv.height=y;targets();if(Math.abs(t-x/y)>.02)grid()}
+const paint=()=>{const on=(id,i)=>document.querySelectorAll(`#${id} button`).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));on('looks',O.look);on('moods',O.mood);
+ O.fx.forEach((v,i)=>on('fx'+i,v));on('o-fill',O.fill);on('o-lead',O.lead);on('o-wander',O.wander);on('o-sleep',O.sleep)};
+const setLook=(i,q)=>{O.look=style=(i+NAMES.length)%NAMES.length;if(!q)say(NAMES[style]);paint();save()},setMood=(i,q)=>{O.mood=mood=(i+MOODS.length)%MOODS.length;E.setg(0,mood);if(!q)say(MOODS[mood]);paint();save()};
+const piece=q=>{root=(root+[2,3,5,7,8][RF()*5|0])%12;E.setg(4,root);E.piece(RF()*1e9|0);if(!q)say('New piece')},freeze=()=>{frozen=!frozen;$('b-freeze').setAttribute('aria-pressed',frozen);say(frozen?'Frozen':'Moving again')};
+const pause=v=>{v??=!paused;if(v===paused)return;paused=v;if(ac)v?ac.suspend():ac.resume();if(!v&&!ac)t0=performance.now()/1000-made/SR;last=performance.now();if(started)say(v?'Paused. Tap to go on':'Playing');v?lock(0):lock(1)};
+const setLead=v=>{O.lead=v;sings=!!v;say(v?'The squares play the notes':'The music lights the squares');paint();save()},setSleep=v=>{O.sleep=v;sleepAt=v?performance.now()+[0,15,30,60][v]*6e4:0;if(out)out.gain.setTargetAtTime(.9,ac.currentTime,.3);paint()};
+let wl;const lock=async on=>{try{if(!on){wl?.release();wl=null}else if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch{}};
+const canFull=document.fullscreenEnabled||document.webkitFullscreenEnabled,full_=()=>{const d=document,e=d.documentElement;try{const r=d.fullscreenElement||d.webkitFullscreenElement?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(e.requestFullscreen||e.webkitRequestFullscreen).call(e);r?.catch?.(()=>say('Full screen isn\u2019t allowed here'))}catch{}};
+const menu=v=>{$('menu').hidden=!v;$('bar').classList.toggle('off',v);if(v){paint();$('close').focus({preventScroll:true})}else{document.activeElement?.blur();wake()}};
+const BAR=[['menu','Menu',()=>menu(true)],['mood','Mood',()=>setMood(O.mood+1)],['look','Look',()=>setLook(O.look+1)],['new','New',()=>piece()],['freeze','Freeze',freeze],...(canFull?[['full','Full',full_]]:[])];
+$('bar').innerHTML=BAR.map(b=>`<button id="b-${b[0]}">${b[1]}</button>`).join('');for(const b of BAR)$('b-'+b[0]).onclick=()=>{wake();b[2]()};
+$('b-full')?.setAttribute('aria-label','Full screen');
+const pick=(id,names,f)=>{$(id).innerHTML=names.map(n=>`<button>${n}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('button');if(b)f([...$(id).children].indexOf(b))}};
+pick('looks',NAMES,i=>setLook(i));pick('moods',MOODS,i=>setMood(i));
+const row=(id,n)=>`<div class="row"><span>${n}</span><div id="${id}" role="group" aria-label="${n}"></div></div>`;
+$('fx').innerHTML=FXN.map((n,i)=>row('fx'+i,n)).join('');FXN.forEach((n,i)=>pick('fx'+i,LV,v=>{O.fx[i]=v;fxs[i]=AMT[v];paint();save()}));
+$('opts').innerHTML=row('o-fill','Squares')+row('o-lead','Who leads')+row('o-wander','Change by itself')+row('o-sleep','Sleep timer');
+pick('o-fill',['64','Fill screen'],v=>{O.fill=v;full=!!v;grid();paint();save()});pick('o-lead',['Music','Squares'],setLead);pick('o-wander',['Off','On'],v=>{O.wander=v;paint();save()});pick('o-sleep',['Off','15','30','60 min'],setSleep);
+$('close').onclick=()=>menu(false);
+$('start').onclick=()=>{if(started)return;started=true;$('start').hidden=true;
+ try{ac=new(window.AudioContext||webkitAudioContext)({sampleRate:SR});out=ac.createGain();out.gain.value=0;out.gain.linearRampToValueAtTime(.9,ac.currentTime+2);out.connect(ac.destination);made=0;q=[];acT=ac.currentTime+.1;ac.resume()}catch{ac=null}
+ if(paused){paused=false;if(!ac)t0=performance.now()/1000-made/SR}lock(1);pump();wake();say(NAMES[style]+', '+MOODS[mood])};
+// a tap plays the square under it. Drag one finger: tone and activity. Two: speed and echo
+const play=(x,y)=>{E.play(52+Math.round(x*28/W)+(y>=H/2?12:0),90);hitCell(x,y,(cht[ni++%4]-.4)*.5,3)};
+const tap=(px,py)=>{const s=fxs[4]*.9,dx=px/innerWidth-.5,dy=.5-py/innerHeight,b=s>0?(1+(dx*dx+dy*dy)*.22*s)*1.02:1,a=cv.width/cv.height,c=Math.min(a/W,1/H)*(full?1:.97),x=Math.floor(dx*b*a/c+W/2),y=Math.floor(dy*b/c+H/2);if(x>=0&&y>=0&&x<W&&y<H){CUR[0]=x;CUR[1]=y;CUR[2]=0;play(x,y)}};
+const F=new Map(),drag=()=>{const f=[...F.values()].filter(p=>!p.used),n=f.length,u=Math.min(innerWidth,innerHeight)*.23;held.L=n===1&&(held.L||Math.hypot(f[0].x-f[0].a,f[0].y-f[0].b)>12);held.R=n===2;if(!n)return;const x=f.reduce((s,p)=>s+p.x-p.a,0)/n/u,y=-f.reduce((s,p)=>s+p.y-p.b,0)/n/u,s=n===2?R:L;if(held.L||held.R){s[0]=cl(x,-1,1);s[1]=cl(y,-1,1)}};
+cv.onpointerdown=e=>{wake();if(open()){menu(false);return}if(paused){pause(false);return}cv.setPointerCapture(e.pointerId);if(F.size<2)F.set(e.pointerId,{a:e.clientX,b:e.clientY,x:e.clientX,y:e.clientY});tap(e.clientX,e.clientY);drag()};
+cv.onpointermove=e=>{const p=F.get(e.pointerId);if(e.pointerType==='mouse'||p)wake();if(p){p.x=e.clientX;p.y=e.clientY;drag()}};
+cv.onpointerup=cv.onpointercancel=e=>{if(F.delete(e.pointerId))for(const p of F.values())p.used=true;drag()};cv.oncontextmenu=e=>e.preventDefault();
+// keyboard, television remote and game controller
+const step=(x,y)=>{CUR[0]=(CUR[0]+x+W)%W;CUR[1]=(CUR[1]+y+H)%H;CUR[2]=3},hop=n=>{const b=[...$('menu').querySelectorAll('button')],i=b.indexOf(document.activeElement);b[(i+n+b.length)%b.length].focus()};
+const ACT={up:()=>open()?hop(-1):step(0,1),down:()=>open()?hop(1):step(0,-1),left:()=>open()?hop(-1):step(-1,0),right:()=>open()?hop(1):step(1,0),play:()=>{if(open())document.activeElement?.click?.();else{CUR[2]=3;play(CUR[0],CUR[1])}},freeze:()=>open()?menu(false):freeze(),new:()=>piece(),mood:()=>setMood(O.mood+1),look:()=>setLook(O.look+1),look_:()=>setLook(O.look-1),lead:()=>setLead(1-O.lead),menu:()=>menu(!open()),pause:()=>pause(),full:full_};
+const act=n=>{if(!started){$('start').click();return}wake();if(paused&&n!=='pause'&&n!=='menu')pause(false);ACT[n]()};
+const KB={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'play',x:'play',z:'freeze',n:'new',m:'mood',v:'look',f:'full',' ':'pause',Escape:'menu',Backspace:'menu',MediaPlayPause:'pause'},ST={a:[L,0,-1],d:[L,0,1],s:[L,1,-1],w:[L,1,1],j:[R,0,-1],l:[R,0,1],k:[R,1,-1],i:[R,1,1]},down_=new Set();
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(ST[k]&&started){down_.add(k);wake();return}
+ if((k==='Enter'||k===' ')&&e.target.closest?.('button'))return;const n=KB[k];if(!n)return;if(e.repeat&&!/^Arrow/.test(k))return;e.preventDefault();act(n)});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();down_.delete(k)});addEventListener('blur',()=>down_.clear());
+const PB=['play','freeze','new','mood','look_','look','lead','lead','menu','pause',,,'up','down','left','right'];let was=[];
+function hands(d){for(const k of down_){const[s,i,v]=ST[k];s[i]=cl(s[i]+v*d*1.8,-1,1)}if(!F.size){held.L=[...'wasd'].some(k=>down_.has(k));held.R=[...'ijkl'].some(k=>down_.has(k))}
+ let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g)return;g.buttons.forEach((b,i)=>{if(b.pressed&&!was[i]&&PB[i])act(PB[i]);was[i]=b.pressed});
+ [[L,'L',0],[R,'R',2]].forEach(([s,n,i])=>{const x=g.axes[i]||0,y=-(g.axes[i+1]||0);if(Math.hypot(x,y)>.18){s[0]=x;s[1]=y;held[n]=1;quietT=0}})}
+// once a picture: hands, the sleep timer, changing by itself, and an eye on the speed
+let lt=0,slow=0,warm=0;function tend(ms){requestAnimationFrame(tend);const d=Math.min(.25,(ms-lt)/1000);lt=ms;hands(Math.min(d,.1));if(!started||paused)return;
+ quietT+=d;if(O.wander&&quietT>240&&!frozen&&!open()&&(away+=d)>240){away=0;const k=RF()*4|0;k===0?setLook(O.look+1,1):k===1?setMood(RF()*MOODS.length|0,1):piece(1)}
+ if(sleepAt){const s=(sleepAt-ms)/1000;if(ac&&s<30&&s>29-d*2)out.gain.setTargetAtTime(0,ac.currentTime,8);if(s<=0){setSleep(0);pause(true);say('Asleep. Tap to wake')}}
+ if(document.hidden)return;if(++warm>90){slow=d>.03?slow+d:Math.max(0,slow-d*.5);if(slow>4&&rough<3){rough++;slow=0;warm=0;size()}}}
+document.addEventListener('visibilitychange',()=>{down_.clear();F.clear();held={};lt=last=performance.now();warm=0;if(!document.hidden&&started&&!paused){lock(1);ac?.state!=='running'&&ac?.resume()}});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(size,120)});
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();save();location.reload()});
+if(!gl)$('start').querySelector('p').textContent='This browser can\u2019t draw the picture, but the music still plays.';
+style=O.look;full=!!O.fill;fxs=O.fx.map(v=>AMT[v]);sings=!!O.lead;mood=O.mood;E.setg(0,mood);look(1);cv.width=cv.height=2;size();if(!al)grid();paint();requestAnimationFrame(frame);requestAnimationFrame(tend);
+// on its own site it can be installed and works without a connection
+if(/\.github\.io$|^localhost$/.test(location.hostname)){const m=document.createElement('link');m.rel='manifest';m.href='manifest.json';document.head.append(m);navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+}</script></body></html>

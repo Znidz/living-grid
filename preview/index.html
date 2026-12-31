@@ -93,12 +93,12 @@ mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
 float box(vec2 p,float r){vec2 d=abs(p)-r;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 `;
 // cells: r = how alive, g = colour, b = just hit, a = a number of its own
-const GRID=`uniform float cell;
+const GRID=`uniform float cell;uniform vec3 cursor;
 void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);
  if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,hit=k.b;
 `;
 const DRAW=[`float d=box(f,.33+.05*e)-.06;float m=smoothstep(.02,-.02,d);c=m*(q*(.045+e*(.75+.35*(f.y+.5)))+vec3(hit*.55)*smoothstep(.4,.0,length(f)))+q*smoothstep(.03,.0,abs(d))*(.05+.35*e);if(form.y>.01){float fa=f.y>abs(f.x)?.42:f.x>abs(f.y)?.10:-f.x>abs(f.y)?.22:0.,gl=fract(t*.09+hash(id)*3.);c+=form.y*m*(vec3(fa*e)+vec3(1.,.97,.9)*(.25+.75*e)*smoothstep(.09,.0,abs(f.x+f.y*.6+1.-gl*9.)));}if(form.x>.01){vec2 z=floor((f+.5)*10.);float E=floor(e*4.+.5)*.25,B=step(1.,min(z.x,z.y))*step(max(z.x,z.y),8.),hi=max(step(z.x,1.),step(8.,z.y)),lo=max(step(8.,z.x),step(z.y,1.));vec3 w=q*(.05+E*(.62+.38*hi-.34*lo*(1.-hi)))+vec3(.55*E+.2*hit)*step(abs(z.x-3.),.5)*step(abs(z.y-6.),.5)+vec3(.45*floor(hit*3.+.5)/3.);c=mix(c,B*w,form.x);}if(form.z>.01)c=mix(c,q*(smoothstep(.055,.0,abs(d))*(.10+1.15*e)+smoothstep(.16,.0,abs(d))*.30*e+m*.10*e)+vec3(hit*.6)*smoothstep(.05,.0,abs(d)),form.z);if(form.w>.01){float ph=t*1.1+hash(id)*6.28;vec2 p=f;p*=.78;p.y-=.04*sin(ph)*e+.05;float R=.25+.03*sin(ph+1.)*e,D=length(vec2(p.x,p.y*1.15))-R,dm=smoothstep(.05,-.05,D)*smoothstep(-.05,.01,p.y+.02*cos(p.x*48.)),rim=smoothstep(.06,.0,abs(D))*smoothstep(-.02,.02,p.y);float x=p.x+.025*sin(p.y*20.+ph*2.),tn=smoothstep(.34,.05,abs(fract(x*11.)-.5))*smoothstep(R,R*.6,abs(p.x))*smoothstep(-.42,-.04,p.y)*step(p.y,.0);c=mix(c,q*((.06+1.25*e)*(dm*.72+rim*.70+tn*.62)+.35*e*e*smoothstep(.5,.1,length(p)))+vec3(hit*.5)*dm,form.w);}`];
-const FS=DRAW.map(d=>HEAD+GRID+d+`}
+const FS=DRAW.map(d=>HEAD+GRID+d+`if(cursor.z>0.&&abs(id.x-cursor.x)<.5&&abs(id.y-cursor.y)<.5)c+=vec3(.8)*cursor.z*step(.43,max(abs(f.x),abs(f.y)))*step(.2,min(abs(f.x),abs(f.y)));}
  gl_FragColor=vec4(c*lit,1.);}`);
 const TOP=HEAD+`
 #define RINGS 8
@@ -227,13 +227,13 @@ function chunk(){const M=1024,K=2,buf=ac?ac.createBuffer(2,M*K,SR):null;
   if(P+''!==lastPos){lastPos=P+'';const d=new Uint8Array(256);for(let l=0;l<4;l++)d.set(new Uint8Array(E.memory.buffer,S+l*72+8,64),l*64);q.push({at,P,d,len:[0,1,2,3].map(l=>new Int32Array(E.memory.buffer,S+l*72,1)[0]),
    ch:new TextDecoder().decode(new Uint8Array(E.memory.buffer,E.chordname(),24).slice()).split('\0')[0].split(' ').map(x=>pcs[x]/12||0)})}}
  if(buf){const s=ac.createBufferSource();s.buffer=buf;s.connect(out);s.start(acT+made/SR)}made+=M*K}
-function pump(){if(paused)return;const p=now();if(ac&&made&&made<p)ahead=Math.min(.9,ahead+.1);if(made<p-SR*(ac?0:.3)){if(ac)acT=ac.currentTime+.06-made/SR;else t0=performance.now()/1000-made/SR}const lead=(document.hidden?1.6:ahead)*SR;let g=0;while(made<now()+lead&&g++<60)chunk()}
+function pump(){if(paused)return;if(q.length>600)q.splice(0,q.length-60);/* notes nobody saw while the page was hidden */const p=now();if(ac&&made&&made<p)ahead=Math.min(.9,ahead+.1);if(made<p-SR*(ac?0:.3)){if(ac)acT=ac.currentTime+.06-made/SR;else t0=performance.now()/1000-made/SR}const lead=(document.hidden?1.6:ahead)*SR;let g=0;while(made<now()+lead&&g++<60)chunk()}
 setInterval(pump,40);
 
 // ---- the picture
 const cv=$('c'),gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:true});let T=0,last=0,hue=.3,bass=0,wind=0,lit=.95,cht=[.75,0,.33,.6],W=8,H=8,full=false,al,en,hu,fl,tu,age,ct,lifeT=0;
 const RF=Math.random,FXN=['Bloom','Trails','Rainbow','Scanlines','CRT tube','Lo-fi noise','Heartbeat'],PRE=NAMES.map(()=>[1,1,1,1,1,1,1]);let fxs=[...PRE[0]];
-function grid(){const tall=cv.height>cv.width;W=full&&!tall?16:8;H=full?(tall?17:12):8;const n=W*H,F=()=>new Float32Array(n);al=new Uint8Array(n);en=F();hu=F();fl=F();tu=F();age=F();ct=new Uint8Array(n*4);for(let i=0;i<n;i++){tu[i]=RF();if(RF()<.3)born(i,RF()*.3)}}
+function grid(){const tall=cv.height>cv.width;const a=tall?cv.height/cv.width:cv.width/cv.height,s=a<1.5?12:9,l=cl(Math.floor(s*a+.5),s,32);W=!full?8:tall?s:l;H=!full?8:tall?l:s;const n=W*H,F=()=>new Float32Array(n);al=new Uint8Array(n);en=F();hu=F();fl=F();tu=F();age=F();ct=new Uint8Array(n*4);for(let i=0;i<n;i++){tu[i]=RF();if(RF()<.3)born(i,RF()*.3)}}
 const at=(x,y)=>((y+H)%H)*W+(x+W)%W;
 function born(i,c){al[i]=1;age[i]=0;hu[i]=c;tu[i]=RF()}
 /* PRISM's beams: left, right, top and bottom take turns. Each is aimed at a tile, leaves it at an angle, and flares with the note */
@@ -259,9 +259,9 @@ if(gl){const mk=f=>{const p=gl.createProgram();for(const[k,s]of[[gl.VERTEX_SHADE
 else{$('say').textContent='This browser can\u2019t draw the live picture. The small pictures above show each look.'}
 function draw(p,to,tx,o={}){const U=n=>p.u[n]??(p.u[n]=gl.getUniformLocation(p,n)),f=(n,x)=>gl.uniform1f(U(n),x);gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:cv.width,to?to.h:cv.height);gl.useProgram(p);
  let i=0;for(const k in tx){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tx[k]);gl.uniform1i(U(k),i++)}gl.activeTexture(gl.TEXTURE0);
- const a=cv.width/cv.height;f('t',T);f('asp',a);f('h',hue);f('lit',lit);f('space',cl(R[1],-.5,1));f('bass',bass);f('wind',wind);f('cell',Math.min(a/W,1/H)*(full?1:.97));gl.uniform2f(U('dim'),W,H);gl.uniform2f(U('tone'),clean,lk[K.SOFT]);gl.uniform4fv(U('form'),lk.slice(K.BIT,K.BIT+4));gl.uniform3f(U('air'),lk[K.SKY],lk[K.SUN],lk[K.WOB]);f('own',lk[K.OWN]);for(let i=0;i<3;i++){gl.uniform3fv(U('c'+i),lk.slice(K.C0+3*i,K.C0+3*i+3));gl.uniform3fv(U('s'+i),lk.slice(K.S0+3*i,K.S0+3*i+3))}gl.uniform2f(U('px'),...(o.px||[0,0]));f('keep',o.keep||0);f('beat',.35*fxs[6]*bt);f('soft',o.soft||0);f('noise',o.noise||0);if(o.sq){gl.uniform4fv(U('ring'),RG);gl.uniform4fv(U('bm'),BM);gl.uniform4fv(U('md'),MD);gl.uniform4fv(U('bf'),BF)}if(o.fx)gl.uniform4fv(U('fx'),o.fx);
+ const a=cv.width/cv.height;f('t',T);f('asp',a);f('h',hue);f('lit',lit);f('space',cl(R[1],-.5,1));f('bass',bass);f('wind',wind);f('cell',Math.min(a/W,1/H)*(full?1:.97));gl.uniform2f(U('dim'),W,H);gl.uniform2f(U('tone'),clean,lk[K.SOFT]);gl.uniform4fv(U('form'),lk.slice(K.BIT,K.BIT+4));gl.uniform3f(U('air'),lk[K.SKY],lk[K.SUN],lk[K.WOB]);f('own',lk[K.OWN]);for(let i=0;i<3;i++){gl.uniform3fv(U('c'+i),lk.slice(K.C0+3*i,K.C0+3*i+3));gl.uniform3fv(U('s'+i),lk.slice(K.S0+3*i,K.S0+3*i+3))}gl.uniform2f(U('px'),...(o.px||[0,0]));f('keep',o.keep||0);f('beat',.35*fxs[6]*bt);f('soft',o.soft||0);f('noise',o.noise||0);if(o.sq){gl.uniform3f(U('cursor'),CUR[0],CUR[1],cl(CUR[2],0,1));gl.uniform4fv(U('ring'),RG);gl.uniform4fv(U('bm'),BM);gl.uniform4fv(U('md'),MD);gl.uniform4fv(U('bf'),BF)}if(o.fx)gl.uniform4fv(U('fx'),o.fx);
  if(o.hue!=null){const c=Math.cos(o.hue),s=Math.sin(o.hue),k=(1-c)/3,q=Math.sqrt(1/3)*s;gl.uniformMatrix3fv(U('hue'),false,[c+k,k+q,k-q,k-q,c+k,k+q,k+q,k-q,c+k])}gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
-const RG=new Float32Array(32);
+const RG=new Float32Array(32),CUR=[3,4,0];/* the square a remote or keyboard is on, and how long it still shows */
 /* what the newer looks need: the squares smoothed and the rings. Only the one in use is worked out */
 function feed(dd){const put=(x,w,h,f,d)=>{gl.bindTexture(gl.TEXTURE_2D,x);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,f,w,h,0,f,gl.UNSIGNED_BYTE,d)};
  if(style===10){MD[1]+=dd/75;MD[2]+=dd*mt[0];MD[3]+=dd*mt[1];if(MD[1]>1.06){MD[0]=(MD[0]+1)%97;MD[1]=0;MD[3]=MD[2];MD[2]=0;mt=[turn(),mt[0]]}}
@@ -270,10 +270,10 @@ function feed(dd){const put=(x,w,h,f,d)=>{gl.bindTexture(gl.TEXTURE_2D,x);gl.pix
  if(style===2||style===4){const w=2*W+1,h=2*H+1,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x>>1,Y=y>>1,l=[at(X,Y)];if(x&1)l.push(at(X+1,Y));if(y&1)l.push(at(X,Y+1));if(x&y&1)l.push(at(X+1,Y+1));let a=0,b=0,m=l[0];for(const i of l){a+=ct[i*4];b+=ct[i*4+2];if(ct[i*4]>ct[m*4])m=i}const o=(y*w+x)*4;d[o]=a/l.length;d[o+1]=ct[m*4+1];d[o+2]=b/l.length;d[o+3]=255}put(htex,w,h,gl.RGBA,d)}
  for(const r of rings){r[2]+=dd*2.1;r[3]*=Math.exp(-dd*.42)}RG.fill(0);rings.forEach((r,i)=>RG.set(r,i*4));}
 function frame(ms){requestAnimationFrame(frame);const d=Math.min(.1,(ms-last)/1000||0);last=ms;
- for(const[k,s]of[['L',L],['R',R]]){if(!held[k]){const m=Math.exp(-d/5);s[0]*=m;s[1]*=m}$(k).firstChild.style.transform=`translate(${s[0]*46}px,${-s[1]*46}px)`}
+ for(const[k,s]of[['L',L],['R',R]]){if(!held[k]){const m=Math.exp(-d/5);s[0]*=m;s[1]*=m}if($(k))$(k).firstChild.style.transform=`translate(${s[0]*46}px,${-s[1]*46}px)`}
  if(paused||!gl)return;take();const sp=1+R[0]*.7,dd=d*sp;T+=dd;bass*=Math.exp(-d/2.2);bt+=(btt-bt)*Math.min(1,d*22);btt*=Math.exp(-d*4.5);wind*=Math.exp(-d/3);lit+=((.95+L[0]*(L[0]<0?.65:.35))-lit)*Math.min(1,d*5);
  look(Math.min(1,d*.9));
- const wh=lk[K.HUE]+(root-9)*.06+cht[0]*.25+T*.004;hue+=(wh-hue)*Math.min(1,d*.6);if(!frozen&&(lifeT+=dd*(1+L[1]*(L[1]>0?1.6:.75)))>lk[K.SLOW]){lifeT=0;const o=al.slice();live();if(sings){sing(o);if(al.reduce((a,x)=>a+x,0)<al.length*.16)for(let k=0;k<2;k++)hitCell(RF()*W|0,RF()*H|0,(cht[ni++%4]-.4)*.5,4)}}
+ CUR[2]-=d;const wh=lk[K.HUE]+(root-9)*.06+cht[0]*.25+T*.004;hue+=(wh-hue)*Math.min(1,d*.6);if(!frozen&&(lifeT+=dd*(1+L[1]*(L[1]>0?1.6:.75)))>lk[K.SLOW]){lifeT=0;const o=al.slice();live();if(sings){sing(o);if(al.reduce((a,x)=>a+x,0)<al.length*.16)for(let k=0;k<2;k++)hitCell(RF()*W|0,RF()*H|0,(cht[ni++%4]-.4)*.5,4)}}
  /* rings that run outwards from a gong */rips=rips.filter(r=>{r[2]+=dd*3.2;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=at(x,y),q=Math.abs(Math.hypot(x-r[0],y-r[1])-r[2]);if(q<.8)fl[i]=Math.max(fl[i],.8*(1-q/.8)*Math.exp(-r[2]*.16))}return r[2]<Math.max(W,H)*1.2});
  for(let i=0;i<al.length;i++){const w=al[i]?.72+.28*Math.sin(T*.7+i*2.3):0;en[i]+=(w-en[i])*Math.min(1,d*(al[i]?2.6:.9));fl[i]*=Math.exp(-d*2.4);ct[i*4]=cl(en[i]+fl[i]*.3,0,1)*255;ct[i*4+1]=(hu[i]-Math.floor(hu[i]))*255;ct[i*4+2]=fl[i]*255;ct[i*4+3]=tu[i]*255}
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ctex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,ct);
