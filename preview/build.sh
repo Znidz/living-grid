@@ -6,7 +6,7 @@ $W -mexec-model=reactor -o $T/eng.wasm glue.c $T/evolve.o $S/engine.c $S/glitch.
 python3 -I - "$T/eng.wasm" <<'P'
 import base64,sys,json,os
 b=lambda p:base64.b64encode(open(p,'rb').read()).decode()
-th=[('data:image/jpeg;base64,'+b(f'thumb{i}.jpg')) if os.path.exists(f'thumb{i}.jpg') else '' for i in range(12)]
+th=[('data:image/jpeg;base64,'+b(f'thumb{i}.jpg')) if os.path.exists(f'thumb{i}.jpg') else '' for i in range(9)]
 s=open('page.html').read().replace('@@LOOKS@@',open('looks.js').read()).replace('@@WASM@@',b(sys.argv[1])).replace('@@THUMBS@@',json.dumps(th))
 open('index.html','w').write(s);print(len(s))
 P

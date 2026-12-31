@@ -1,36 +1,15 @@
-// ---- eight more looks. Each one reads the same squares (cells, and hi: the same squares smoothed, with a seamless edge), so the music and the Game of Life drive them all
-// hi: r = how alive, g = colour, b = just hit. wave: the last few hundredths of a second of sound. page and font: a page of teletext
-const TOP=HEAD+`uniform sampler2D hi,wave,page,font;uniform float cell;uniform vec4 ln[6];uniform vec4 ring[10];uniform vec2 pg;
+// ---- five more looks. Each one reads the same squares (cells, and hi: the same squares smoothed, with a seamless edge), so the music and the Game of Life drive them all
+// hi: r = how alive, g = colour, b = just hit
+const TOP=HEAD+`uniform sampler2D hi;uniform float cell;uniform vec4 ln[6];uniform vec4 ring[10];
 vec3 Hi(vec2 q){return texture2D(hi,(mod(q,dim)*2.+.5)/(2.*dim+1.)).rgb;}
 vec3 HL(vec2 g){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec4 l=ln[i];if(l.z>.01){float x=(l.x<.5?g.x:g.y)-l.y;if(x>=0.&&x<1.)s=max(s,l.z*mix(pal(l.w+h),vec3(1.),.35+.65*tone.x));}}return .25*s;}
-float wv(float x){return (texture2D(wave,vec2(clamp(x,0.,1.),.5)).r-.502)*2.;}
 `;
 const LOOKS=[
-// OSCILLOSCOPE: the real sound wave over the scope's own grid, whose squares glow while they live
-`void main(){vec2 g=vec2(v.x*dim.x,v.y*dim.y),id=floor(g),f=fract(g)-.5;vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h),lc=pal(cos(t*.05)*.12+h+.05);
- vec2 a=.5-abs(f),w=vec2(.0016*dim.x/asp,.0016*dim.y);float gr=max(smoothstep(w.x*1.6,0.,a.x),smoothstep(w.y*1.6,0.,a.y));vec2 m=abs(v-.5)*vec2(asp,1.);float tick=max(step(m.y,.008)*step(.86,fract(v.x*dim.x*5.+.07)),step(m.x,.008)*step(.86,fract(v.y*dim.y*5.+.07)));
- vec3 c=lc*(gr*.10+tick*.25)+q*(k.r*k.r*.17+k.b*.30)*smoothstep(.5,.44,max(abs(f.x),abs(f.y)));
- float d=1.,e=.0035;for(int i=-3;i<=3;i++){float x=v.x+float(i)*e,y0=.5+.36*wv(x),y1=.5+.36*wv(x+e);vec2 A=vec2((x-v.x)*asp,y0-v.y),B=vec2((x+e-v.x)*asp,y1-v.y),D=B-A;float u=clamp(-dot(A,D)/max(dot(D,D),1e-7),0.,1.);d=min(d,length(A+D*u));}
- c+=lc*(smoothstep(.007,.0015,d)*1.25+.0022/(d+.006))+vec3(.8)*smoothstep(.004,.0,d);
- gl_FragColor=vec4((c+HL(g)*.8)*lit,1.);}`,
-// LANDSCAPE: rows of hills from the nearest to the furthest. The first one that reaches as high as this dot hides the rest
-`void main(){float hz=.64,x=(v.x-.5)*asp,cz=t*.36,cx=dim.x*.5+.6*sin(t*.05),first=1.-fract(cz*2.),py=-1.,pz=.8;vec3 c=vec3(0.),sky;vec2 s=vec2(x,v.y-hz);
- sky=pal(h+.05)*(.05+.30*exp(-max(s.y,0.)*9.));float r=length(s-vec2(0.,.12)),sun=smoothstep(.165,.160,r)*step(.55*clamp(1.-s.y*4.5,0.,1.),fract(s.y*17.))*step(0.,s.y);
- sky=mix(sky,mix(pal(h+.02),pal(h+.22),clamp(s.y*4.,0.,1.))*(.62+.25*bass),sun);vec2 st=floor(v*vec2(asp,1.)*90.);sky+=step(.993,hash(st))*step(.02,s.y)*(1.-sun)*(.3+.3*sin(t*2.+hash(st+3.)*40.));
- bool hit=false;for(int i=0;i<30;i++){if(hit)break;float z=(first+float(i))*.5+.55,wz=cz+z-.55;vec2 q=vec2(x*z*2.6+cx,wz-.5);vec3 k=Hi(q);float fog=exp(-z*.115),y=hz-(1.12-1.15*k.r*(.4+.6*k.r)-.15*k.b)*.62/z;
-  if(v.y<=y){float u=clamp((v.y-py)/max(y-py,1e-4),0.,1.),Z=mix(pz,z,u),X=x*Z*2.6+cx,wd=.0030*Z*2.6;vec3 k2=Hi(vec2(X,cz+Z-1.05)),cq=pal(k2.g+h);float up=(y-v.y)/.0045,l=max(smoothstep(1.3,.2,up),max(step(0.,py)*smoothstep(1.3,.2,(v.y-py)/.0045),smoothstep(wd*1.5,wd*.3,abs(fract(X*2.+.5)-.5)*.5)));
-   c=cq*(.03+.38*k2.r*k2.r)+cq*l*(.38+1.1*k2.r)+vec3(k2.b)*l*.7;c+=HL(mod(vec2(X,cz+Z-.55),dim))*1.3;c=mix(sky*.6,c,fog);hit=true;}
-  py=max(py,y);pz=z;}
- if(!hit)c=sky;gl_FragColor=vec4(c*lit,1.);}`,
 // RIPPLES: rings on dark water, with the squares as lamps under it
 `void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,n=vec2(0.);float hgt=0.;for(int i=0;i<10;i++){vec4 r=ring[i];if(r.w>.003){vec2 d=g-r.xy;float l=length(d)+.001,p=l-r.z,e=exp(-p*p*1.5)*r.w,w=cos(p*6.);hgt+=e*w;n+=d/l*e*(-sin(p*6.)*6.-3.*p*w)*.13;}}
  n+=.05*vec2(sin(g.y*1.7+t*.8)+sin(g.x*.9+g.y*2.3-t*.6),cos(g.x*1.9-t*.7)+cos(g.y*1.1-g.x*1.4+t*.5));vec2 q=g+n*.32;vec2 id=floor(q);vec3 c=vec3(0.);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=id+vec2(float(x),float(y));vec4 k=texture2D(cells,(mod(o,dim)+.5)/dim);vec2 d=q-o-.5;float r2=dot(d,d);c+=pal(k.g+h)*k.r*(exp(-r2*8.)*.75+exp(-r2*2.2)*.20)+vec3(k.b*.30)*exp(-r2*14.);}
  vec3 dp=pal(h+.55);c+=dp*.03;float s=dot(normalize(vec3(-n*1.6,1.)),normalize(vec3(.35,.55,.75)));c+=mix(dp,vec3(1.),.5)*(pow(clamp(s,0.,1.),26.)*.55+max(hgt,0.)*.60);c*=1.+hgt*.35;gl_FragColor=vec4((c+HL(q)*.6)*lit,1.);}`,
-// TELETEXT: a page of characters, 8 colours, letters and blocks of 2 x 3
-`void main(){vec2 g=(vec2(v.x,1.-v.y)-.5)*vec2(1.06,1.08)*pg+pg*.5,id=floor(g),f=fract(g);vec4 k=texture2D(page,(id+.5)/pg);float ch=floor(k.r*255.+.5),m=0.;vec3 q=k.g>.99?mix(vec3(1.),pal(h),air.x):pal(floor(k.g*8.)/8.+floor(h*8.)/8.);q=smoothstep(.35,.8,q/max(max(q.r,q.g),max(q.b,.01)));
- if(ch>=128.){vec2 b=floor(f*vec2(2.,3.));m=mod(floor((ch-128.)/pow(2.,b.x+b.y*2.)+.001),2.);vec2 w=fract(f*vec2(2.,3.));m*=step(.06,w.x)*step(.06,w.y);}else if(ch>32.)m=step(.5,texture2D(font,vec2((ch-32.+(f.x*.94+.03))/96.,f.y)).r);
- if(id.x<0.||id.y<0.||id.x>=pg.x||id.y>=pg.y)m=0.,k*=0.;vec3 c=q*k.b*m*(ch>=128.?.80:1.15)+q*k.a*.22*(1.-m);gl_FragColor=vec4((c+HL(vec2(v.x,v.y)*dim)*.8)*lit,1.);}`,
 // PLASMA: slow waves of colour, bent by the squares
 `void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,p=(v-.5)*vec2(asp,1.)*3.2;vec3 k=Hi(g-.5);float s=t*.16;p+=k.r*.30*vec2(cos(k.g*6.28),sin(k.g*6.28));
  for(int i=0;i<3;i++){float I=float(i)+1.;p+=vec2(.62*sin(p.y*1.3*I+s*1.7+I*2.1),.55*cos(p.x*1.15*I-s*1.3+I))/I;}
