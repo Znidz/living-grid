@@ -17,13 +17,14 @@ else
   adb shell cmd window user-rotation lock 1; sleep 8; snap 5; adb shell dumpsys window displays | grep -E "mRotation|mLastOrientation|mUserRotation" | head -5; adb shell cmd window user-rotation lock 0; sleep 4
 fi
 key HOME; sleep 3; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; snap 6
-if [ "$K" = phone ]; then for l in 2 3 4 5 6; do adb shell input tap $((W/2)) $((H*95/100)); [ $l = 2 ] && { sleep 1; adb shell input tap $((W/2)) $((H*95/100)); }; sleep 3; snap look$l; done; fi      # the LOOK button: each look once
+lk() { adb shell "input tap $((W/2)) $((H/3)); sleep 1; input tap $((W/2)) $((H*95/100))"; sleep 2; }      # the buttons hide after 5 seconds: a touch brings them back, then LOOK
+if [ "$K" = phone ]; then lk; for l in 2 3 4 5 6; do lk; snap look$l; done; adb shell run-as $P grep -q KALEIDOSCOPE files/log.txt || { sleep 12; adb shell run-as $P grep -q KALEIDOSCOPE files/log.txt; } || echo "phone: LOOK DID NOT GET ROUND"; fi
 echo "--- its own log"; adb shell run-as $P cat files/log.txt; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log
 import glob,base64,io,sys
 from PIL import Image
-o=Image.new('RGB',(1500,1010),(60,60,60)); x=y=0
+o=Image.new('RGB',(1500,1170),(60,60,60)); x=y=0
 for f in sorted(glob.glob('shots/'+sys.argv[1]+'-*.png')):
     i=Image.open(f).convert('RGB'); i.thumbnail((490,500) if i.width>i.height else (230,500))
     if x+i.width>1500: x=0; y+=505 if sys.argv[1]=='phone' else 290
