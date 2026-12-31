@@ -4,8 +4,8 @@ Ambient music that writes itself, with a grid of squares that live and die to it
 - **Video feedback:** a camera pointed at its own television, with the grid inside the grid.
 - **Oil lamp:** a 1960s light show, with coloured ink in every square.
 - **Glass:** translucent tiles of coloured glass, lit from behind.
-- **Prism:** beams of light from the edges of the screen, split into rainbows by the tiles.
-- **Mandala:** a palace with four gates, slowly drawn, then another drawn over it as the first fades.
+- **Prism:** soft beams of light from the edges of the screen, split into rainbows by the tiles.
+- **Mandala:** a palace with four gates, slowly laid out of small tiles, then another laid over it as the first is taken away.
 
 The Sprites look and the moving rhythm lines are gone.
 
