@@ -10,7 +10,7 @@
 
 /* ------------------------------------------------------------------ SYN: up to four oscillators, a filter that opens and closes, and a pitch that slides into place */
 typedef struct Patch_ { int wave; float det, cut, env, envt, res, at, dc, su, rl, lev, rev, echo, gl, gt, vib; } Patch;      /* wave: 0 saw 1 square 2 triangle 3 sine. env: octaves the filter opens, falling away over envt seconds. gl: octaves away from the note at the start, over gt seconds */
-enum { DSTAB, DSUB, THUD, NPAD, NBASS, NPLUCK, NLEAD, LLEAD, LKEYS, LBASS, LBOX, JPAD, JSUB, JTWK, SDRONE, SPING, SBUB, SWHALE };
+enum { DSTAB, DSUB, THUD, NPAD, NBASS, NPLUCK, NLEAD, LLEAD, LKEYS, LBASS, LBOX, JPAD, JSUB, JTWK, SDRONE, SPING, SBUB, SWHALE, CFLUTE, CREED, CBASS, CHORN, RTONE, RPLUCK, RSWOOP, RBASS, RPAD, WSTR, WHUM, WBIRD };
 static const Patch patch[] = {
     [DSTAB]  = { 0, 0,      420, 2.3f, .16f, .9f,  .004f, .16f, .10f, .20f, .165f, .5f,  .95f },
     [DSUB]   = { 2, 0,      420, .5f,  .2f,  1.4f, .015f, 2.5f, .6f,  .12f, .20f,  .03f },
@@ -29,26 +29,38 @@ static const Patch patch[] = {
     [SDRONE] = { 0, .003f,  150, .5f,  6,    1.1f, 3,     9,    .9f,  4,    .125f,  .35f },
     [SPING]  = { 3, 0,      5000, 0,   1,    1.4f, .004f, .7f,  0,    .8f,  .125f, 1.1f, .9f, .015f, .3f },
     [SBUB]   = { 3, 0,      6000, 0,   1,    1.4f, .006f, .035f, 0,   .05f, .085f, .8f,  .25f, -1.0f, .05f },
-    [SWHALE] = { 2, .004f,  700, .4f,  1,    1.2f, .7f,   4,    .7f,  1.4f, .115f, 1.2f, .7f, -.55f, .9f, .22f } };
+    [SWHALE] = { 2, .004f,  700, .4f,  1,    1.2f, .7f,   4,    .7f,  1.4f, .115f, 1.2f, .7f, -.55f, .9f, .22f },
+    [CFLUTE] = { 1, .0025f, 750, 1.0f, .30f, 1.0f, .045f, .9f,  .6f,  .32f, .096f, .55f, .12f, -.02f, .03f, .07f },
+    [CREED]  = { 0, .003f,  520, 1.7f, .20f, .75f, .012f, .55f, .28f, .26f, .106f, .5f,  .12f },
+    [CBASS]  = { 0, .003f,  210, 1.3f, .20f, .8f,  .014f, .7f,  .40f, .22f, .150f, .12f },
+    [CHORN]  = { 0, .005f,  330, 1.2f, 1.6f, 1.1f, .55f,  3,    .7f,  .9f,  .040f, .8f },
+    [RTONE]  = { 3, .002f,  5000, 0,   1,    1.4f, .005f, .28f, 0,    .20f, .110f, .5f,  .6f, .04f, .03f },
+    [RPLUCK] = { 0, 0,      480, 2.2f, .06f, .8f,  .002f, .16f, 0,    .10f, .130f, .3f,  .4f },
+    [RSWOOP] = { 2, .003f,  1300, 0,   1,    1.3f, .16f,  4,    .85f, .6f,  .088f, .9f,  .6f, 0,    .09f, .17f },
+    [RBASS]  = { 2, .003f,  360, .8f,  .10f, 1.2f, .010f, .5f,  .2f,  .18f, .235f, .08f, .1f, -.08f, .05f },
+    [RPAD]   = { 1, .007f,  380, .7f,  5,    1.1f, 2.6f,  8,    .8f,  2.6f, .036f, 1.0f },
+    [WSTR]   = { 0, .006f,  620, .9f,  6,    1.2f, 3.2f,  9,    .85f, 3.8f, .040f, 1.0f },
+    [WHUM]   = { 2, 0,       300, .3f,  5,    1.3f, 2.5f,  9,    .9f,  3.5f, .105f, .25f },
+    [WBIRD]  = { 3, 0,      9000, 0,   1,    1.4f, .012f, .06f, 0,    .04f, .020f, 1.4f, .3f, .22f, .03f } };
 static float to_echo[CH], sweep = 1;
-static Key *syn(int p, int note, float vel, float gate, float pan) { const int fx = p == THUD || p == SBUB; row_ = p == SBUB ? T_NOISE : p == DSUB || p == THUD || p == NBASS || p == LBASS || p == JSUB || p == SDRONE ? T_SYN1 : T_SYN2; if (p == NPAD || p == JPAD || p == DSTAB || p == LKEYS) amb_loop[1].dot[tick % 64] = 1; note = fx ? note : tune(note); play(SYN, note, vel, gate, pan); Key *k = last_; k->p = &patch[p]; k->note = note; k->hz[0] = k->d = 440 * exp2f((note - 69) / 12.f) / SR; k->nh = 1; if (k->p->det) k->hz[k->nh++] = k->d * (1 + k->p->det); k->at[1] = rnd() % 1000 / 1000.f; return k; }
+static Key *syn(int p, int note, float vel, float gate, float pan) { const int fx = p == THUD || p == SBUB || p == WBIRD; row_ = p == SBUB || p == WBIRD ? T_NOISE : p == DSUB || p == THUD || p == NBASS || p == LBASS || p == JSUB || p == SDRONE || p == CBASS || p == RBASS || p == WHUM ? T_SYN1 : T_SYN2; if (p == NPAD || p == JPAD || p == DSTAB || p == LKEYS || p == CHORN || p == RPAD || p == WSTR) amb_loop[1].dot[tick % 64] = 1; note = fx ? note : tune(note); play(SYN, note, vel, gate, pan); Key *k = last_; k->p = &patch[p]; k->slide = k->p->gl; k->note = note; k->hz[0] = k->d = 440 * exp2f((note - 69) / 12.f) / SR; k->nh = 1; if (k->p->det) k->hz[k->nh++] = k->d * (1 + k->p->det); k->at[1] = rnd() % 1000 / 1000.f; return k; }
 static void also(Key *k, int by) { if (k->nh < 4) k->hz[k->nh] = k->hz[0] * exp2f((tune(k->note + by) - k->note) / 12.f), k->nh++; }      /* one more note in the same key, so that a chord shares one filter */
 static void syn_render(Key *k, float *L, float *R, float *rev, int n, float open)
 {
     const Patch *p = k->p; const float a = k->age, sec = (float)n / SR; k->age += sec; if (a < 0) return;
     const int up = a < p->at * 3; const float want = a < k->gate ? up ? 1.05f : p->su + (1 - p->su) * expf(-(a - p->at * 3) / p->dc) : 0, sm = a < k->gate ? up ? p->at : fminf(p->at, .05f) : p->rl, c = 1 - expf(-1 / ((sm < .002f ? .002f : sm) * SR)), g = p->lev * k->vel;
-    const float bend = exp2f((p->gl ? p->gl * expf(-a / p->gt) : 0) + (p->vib ? p->vib / 12 * sn(a * 4.9f) * clampf((a - .25f) / .8f, 0, 1) : 0)); const SvfC f = svf_coef(p->cut * exp2f(p->env * expf(-a / p->envt)) * open * open * sweep, p->res); float d[4]; for (int i = 0; i < k->nh; i++) d[i] = k->hz[i] * bend;
+    const float bend = exp2f((k->slide ? k->slide * expf(-a / p->gt) : 0) + (p->vib ? p->vib / 12 * sn(a * 4.9f) * clampf((a - .25f) / .8f, 0, 1) : 0)); const SvfC f = svf_coef(p->cut * exp2f(p->env * expf(-a / p->envt)) * open * open * sweep, p->res); float d[4]; for (int i = 0; i < k->nh; i++) d[i] = k->hz[i] * bend;
     for (int i = 0; i < n; i++) { float x = 0; for (int j = 0; j < k->nh; j++) { x += osc(p->wave, k->at[j], d[j], .5f); if ((k->at[j] += d[j]) >= 1) k->at[j] -= 1; }
         x = svf(&k->f, &f, x, 0); k->e += (want - k->e) * c; const float y = x * k->e * g; L[i] += y * k->l; R[i] += y * k->r; rev[i] += y * p->rev; to_echo[i] += y * p->echo; }
     if (a > .1f && a > p->at * 3 && k->e < .0004f) k->on = 0;
 }
 /* ------------------------------------------------------------------ METAL: struck bronze, as four tones that are not in tune with each other, and the partner that beats with the first */
-enum { BAR, POT, GONG };
-static Key *metal(int kind, float note, float vel, float pan) { if (still_song && PJ.g[G_SCALE]) note = tune(floorf(note + .3f)); row_ = kind == GONG ? T_SYN1 : T_SYN2; play(METAL, 60, vel, 0, pan); Key *k = last_; const float hz = 440 * exp2f((note - 69) / 12); k->tab = kind; k->dec = kind == GONG ? 1 : exp2f((64 - note) / 24.f); static const float r[3][4] = { { 1, 2.74f, 5.38f, 8.9f }, { 1, 1.51f, 2.63f, 4.2f }, { 1, 1.49f, 2.01f, 2.67f } }; for (int i = 0; i < 4; i++) k->hz[i] = hz * r[kind][i] / SR; k->d2 = (hz + (kind == GONG ? 1.3f : 5.5f)) / SR; return k; }
+enum { BAR, POT, GONG, HARPS, RING, SHADE };      /* HARPS: a zither's string, in tune with itself. RING: two test tones multiplied. SHADE: a struck metal lampshade with its strike cut off the tape, so that it swells */
+static Key *metal(int kind, float note, float vel, float pan) { if (still_song && PJ.g[G_SCALE]) note = tune(floorf(note + .3f)); row_ = kind == GONG ? T_SYN1 : T_SYN2; play(METAL, 60, vel, 0, pan); Key *k = last_; const float hz = 440 * exp2f((note - 69) / 12); k->tab = kind; k->dec = kind == GONG ? 1 : exp2f((64 - note) / 24.f); static const float r[6][4] = { { 1, 2.74f, 5.38f, 8.9f }, { 1, 1.51f, 2.63f, 4.2f }, { 1, 1.49f, 2.01f, 2.67f }, { 1, 2.002f, 3.006f, 4.015f }, { 1, 1.414f, 2.41f, 3.83f }, { 1, 2.09f, 3.36f, 4.71f } }; for (int i = 0; i < 4; i++) k->hz[i] = hz * r[kind][i] / SR; k->d2 = (hz + (kind == GONG ? 1.3f : kind == HARPS ? .9f : kind == RING ? 3 : kind == SHADE ? 1.7f : 5.5f)) / SR; return k; }
 static void metal_render(Key *k, float *L, float *R, float *rev, int n, float open)
 {
-    static const float am[3][4] = { { 1, .34f, .16f, .05f }, { 1, .42f, .22f, .08f }, { 1, .45f, .5f, .22f } }, de[3][4] = { { 2.2f, .7f, .16f, .05f }, { 1.0f, .5f, .2f, .06f }, { 5.5f, 3.2f, 1.8f, .8f } }, lev[3] = { .185f, .14f, .19f }, send[3] = { .75f, .7f, .55f };
-    const float a = k->age, g = k->vel * lev[k->tab], c = 1 - expf(-1 / ((k->tab == GONG ? .012f : .0015f) * SR)); float v[4]; for (int i = 0; i < 4; i++) v[i] = k->hz[i] > .4f ? 0 : am[k->tab][i] * expf(-a / (de[k->tab][i] * k->dec)) * (i ? clampf(open * (.5f + .6f * k->vel), 0, 1.4f) : .6f);
+    static const float am[6][4] = { { 1, .34f, .16f, .05f }, { 1, .42f, .22f, .08f }, { 1, .45f, .5f, .22f }, { 1, .75f, .55f, .35f }, { .8f, .5f, .25f, .12f }, { 1, .30f, .16f, .06f } }, de[6][4] = { { 2.2f, .7f, .16f, .05f }, { 1.0f, .5f, .2f, .06f }, { 5.5f, 3.2f, 1.8f, .8f }, { 2.0f, 1.2f, .7f, .35f }, { 1.5f, 1.1f, .6f, .3f }, { 3.6f, 2.4f, 1.5f, .9f } }, lev[6] = { .185f, .14f, .19f, .135f, .075f, .12f }, send[6] = { .75f, .7f, .55f, .9f, 1.0f, 1.1f }, att[6] = { .0015f, .0015f, .012f, .0012f, .004f, .45f };
+    if (k->age < 0) { k->age += (float)n / SR; return; } const float a = k->age, g = k->vel * lev[k->tab], c = 1 - expf(-1 / (att[k->tab] * SR)); float v[4]; for (int i = 0; i < 4; i++) v[i] = k->hz[i] > .4f ? 0 : am[k->tab][i] * expf(-a / (de[k->tab][i] * k->dec)) * (i ? clampf(open * (.5f + .6f * k->vel), 0, 1.4f) : .6f);
     int m = 4; while (m > 1 && v[m - 1] < .002f) m--;      /* the high tones die first, and then cost nothing */
     for (int i = 0; i < n; i++) { float x = v[0] * (sn(k->at[0]) + .8f * sn(k->ph2)); for (int j = 1; j < m; j++) { x += v[j] * sn(k->at[j]); if ((k->at[j] += k->hz[j]) >= 1) k->at[j] -= 1; } if ((k->at[0] += k->hz[0]) >= 1) k->at[0] -= 1; if ((k->ph2 += k->d2) >= 1) k->ph2 -= 1;
         k->e += (1 - k->e) * c; const float y = x * k->e * g; L[i] += y * k->l; R[i] += y * k->r; rev[i] += y * send[k->tab]; }
@@ -134,4 +146,3 @@ static void sea(int busy)
     if (tick % 72 == 40 && chance(55)) { const int n = suit(fold(root, 52) + low5(pick(5)), C[0], root, 1); syn(SWHALE, n, .8f, st * 7, .8f * frnd()); heard(T_SYN2, n, 70); }
     if (chance(3 + busy / 12)) bub = 3 + pick(5); if (bub > 0) { bub--; for (int i = 0; i < 1 + pick(3); i++) { Key *k = syn(SBUB, 64 + pick(22), .3f + (rnd() % 100) * .006f, .04f, .8f * frnd()); k->age = -st * (rnd() % 100) / 100; } if (chance(35)) heard(T_NOISE, 60, 40); } windto = .22f + .15f * swell_(160, 0);
 }
-static void (*const more[6])(int) = { dub, gamelan, drive, lost, jungle, sea };

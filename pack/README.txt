@@ -13,7 +13,8 @@ Right stick      slower or faster, dry or spacious
 D-pad, A         move to a square and play it
 X                a new piece, in a new key
 Y                next mood: Calm, Dark, Space, Rain, Machine, Pacific, Tapes, 8-Bit,
-                 New Age, Dub, Gamelan, Night Drive, Lost Broadcast, Jungle Dawn, Deep Sea
+                 New Age, Dub, Gamelan, Night Drive, Lost Broadcast, Jungle Dawn, Deep Sea,
+                 Modular, Radiophonic, Dawn Cassette
 B                freeze
 L1, R1           the look: Tiles, Ripples, Plasma, Starfield, Mosaic,
                  Kaleidoscope, Video feedback, Oil lamp, Glass, Prism or Mandala

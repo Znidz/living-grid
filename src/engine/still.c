@@ -1,4 +1,4 @@
-/* Living Grid - still.c : ten quiet moods, added to GROOVE-36's ambient mode. GPL-3.0-or-later.
+/* Living Grid - still.c : thirteen quiet moods, added to GROOVE-36's ambient mode. GPL-3.0-or-later.
  *
  * PACIFIC (mood 5): clean Japanese environmental music. A short phrase in the five-note major scale comes round and round on a soft
  *   electric piano, and a note or two of it changes now and then. Open chords, a round bass and a breeze.
@@ -8,7 +8,7 @@
  *   changed 60 times a second, and an echo made by playing the tune again, softer. Broken chords roll under a slow tune.
  * NEW AGE (mood 8): panpipes, glass bells and chimes, all made by FM as the keyboards of the 1980s did, over slow pads and distant voices.
  *   The pipes play a line and the bells answer it.
- * Moods 9 to 14 are in more.h.
+ * Moods 9 to 14 are in more.h, and 15 to 17 in studio.h.
  * Everything is composed here by dice and rules; nothing is taken from a recording.
  *
  * evolve.c calls still_step() and still_render() in place of its own when the mood is 5 or more. */
@@ -21,7 +21,7 @@
 void (*amb_heard)(int t, int note, int vel);
 static float sine[2049], voice_tab[4][1025]; static int ready;
 enum { EP, GLASS, PIANO, SING, PAD, BASS, PULSE, TRI, CHORD, PIPE, BELL, SYN, METAL };
-typedef struct { int on, type, tab; float ph, ph2, ph3, d, d2, d3, age, gate, e, vel, l, r, rev, lp, lp2, dec, duty, hz[4], at[4]; int nh, note; const struct Patch_ *p; Svf f; } Key;
+typedef struct { int on, type, tab; float ph, ph2, ph3, d, d2, d3, age, gate, e, vel, l, r, rev, lp, lp2, dec, duty, hz[4], at[4], slide; int nh, note; const struct Patch_ *p; Svf f; } Key;
 #define KEYS 36
 static Key key[KEYS];
 /* In a song (GROOVE-36) the moods keep to its key. A major mood in a minor song moves to the relative major, and a minor one the other way, so its tunes already fit; whatever is left over goes to the nearest note of the scale */
@@ -30,7 +30,7 @@ static float step_len(void) { return eng_step_len() * (1 + slow_); }
 static int key_(void)
 {
     const int r = PJ.g[G_ROOT], m = PJ.g[G_AMOOD], sc = PJ.g[G_SCALE]; if (!still_song || !sc) return r;
-    const int minor = snap_key(sc, 0, 3, 1) == 3, pelog = m == 10, major = m == 5 || m == 6 || m == 7 || m == 8 || m == 12; return (r + (minor ? major ? 3 : pelog ? 7 : 0 : major ? 0 : pelog ? 4 : 9)) % 12;
+    const int minor = snap_key(sc, 0, 3, 1) == 3, pelog = m == 10, major = m == 5 || m == 6 || m == 7 || m == 8 || m == 12 || m == 15 || m == 17; return (r + (minor ? major ? 3 : pelog ? 7 : 0 : major ? 0 : pelog ? 4 : 9)) % 12;
 }
 static int tune(int n) { if (!still_song || !PJ.g[G_SCALE]) return n; for (int d = 0; d < 6; d++) { if (scale_snap(n - d, -1) == n - d) return n - d; if (scale_snap(n + d, 1) == n + d) return n + d; } return n; }
 static int chance(int pc) { return (int)(rnd() % 100) < pc; }
@@ -193,6 +193,7 @@ static void tapes(int busy)
     if (tick == 0) for (int i = 0; i < 4; i++) now[i] = root + tape[i].note + 12; if (new_ || tick == 0) name(now); windto = 0;
 }
 #include "more.h"
+#include "studio.h"
 void still_clear(void) { memset(key, 0, sizeof key); memset(echo_b, 0, sizeof echo_b); memset(tape_b, 0, sizeof tape_b); e_on = 0; wind_ = wow_ = dust_ = hiss_ = 0; }
 void still_step(void)
 {
@@ -210,6 +211,6 @@ void still_render(float *L_, float *R_, float *rev_, int n)
 void amb_play(int note, int vel)                               /* a note from a person or a square, in the sound and the key of the mood */
 {
     if (PJ.g[G_AMOOD] < 5) { eng_trigger(T_SYN2, scale_snap(note, 1), vel, .6f); return; }
-    if (!ready) tables(); if (PJ.g[G_AMOOD] >= 7) note += 7; const int md = PJ.g[G_AMOOD], *const sc = md == 10 ? PEL : md == 9 || md == 11 || md > 12 ? MIN5 : FIVE; for (int i = 0; i < 12; i++) { const int d = (note + 120 - key_()) % 12; int in = 0; for (int k = 0; k < 5; k++) in |= d == sc[k]; if (in) break; note++; }
-    const float ve = vel / 100.f, pan = .3f * frnd(); static const int voice[15] = { [9] = NLEAD, [11] = NPLUCK, [12] = LLEAD, [13] = JTWK, [14] = SPING }; if (md == 10) { const int d = (note + 120 - key_()) % 12; for (int k = 0; k < 5; k++) if (PEL[k] == d) metal(BAR, note - d + PELT[k], .3f + .5f * ve, pan); return; } if (md > 8) { syn(voice[md], note, .35f + .6f * ve, md == 9 || md == 12 ? .35f : .08f, pan); return; } if (PJ.g[G_AMOOD] == 7) { chip(PULSE, note, .35f + vel / 220.f, .22f, .3f * frnd(), .25f); return; } if (PJ.g[G_AMOOD] == 8) { play(PIPE, note, .4f + vel / 220.f, .7f, .3f * frnd()); last_->hz[0] = last_->d; return; } play(PJ.g[G_AMOOD] == 5 ? EP : PIANO, note, .3f + vel / 200.f, 0, .3f * frnd());
+    if (!ready) tables(); if (PJ.g[G_AMOOD] >= 7) note += 7; const int md = PJ.g[G_AMOOD], *const sc = md == 10 ? PEL : md == 9 || md == 11 || md == 13 || md == 14 || md == 16 ? MIN5 : FIVE; for (int i = 0; i < 12; i++) { const int d = (note + 120 - key_()) % 12; int in = 0; for (int k = 0; k < 5; k++) in |= d == sc[k]; if (in) break; note++; }
+    const float ve = vel / 100.f, pan = .3f * frnd(); static const int voice[18] = { [9] = NLEAD, [11] = NPLUCK, [12] = LLEAD, [13] = JTWK, [14] = SPING, [15] = CREED, [16] = RTONE }; if (md == 10) { const int d = (note + 120 - key_()) % 12; for (int k = 0; k < 5; k++) if (PEL[k] == d) metal(BAR, note - d + PELT[k], .3f + .5f * ve, pan); return; } if (md == 17) { metal(HARPS, note, .35f + .5f * ve, pan); return; } if (md > 8) { syn(voice[md], note, .35f + .6f * ve, md == 9 || md == 12 || md == 15 ? .35f : .08f, pan); return; } if (PJ.g[G_AMOOD] == 7) { chip(PULSE, note, .35f + vel / 220.f, .22f, .3f * frnd(), .25f); return; } if (PJ.g[G_AMOOD] == 8) { play(PIPE, note, .4f + vel / 220.f, .7f, .3f * frnd()); last_->hz[0] = last_->d; return; } play(PJ.g[G_AMOOD] == 5 ? EP : PIANO, note, .3f + vel / 200.f, 0, .3f * frnd());
 }

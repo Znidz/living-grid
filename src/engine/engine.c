@@ -41,7 +41,7 @@ static const char *const nRoot[]  = {"C","C#","D","D#","E","F","F#","G","G#","A"
 
 static const char *const nGto[]   = {"DRUMS","SYNTHS","ALL"};
 static const char *const nEvery[] = {"HALF BAR","BAR","2 BARS","4 BARS","8 BARS"};
-static const char *const nMood[]  = {"CALM","DARK","SPACE","RAIN","MACHINE","PACIFIC","TAPES","8-BIT","NEW AGE","DUB","GAMELAN","NIGHT DRIVE","LOST BROADCAST","JUNGLE DAWN","DEEP SEA"};
+static const char *const nMood[]  = {"CALM","DARK","SPACE","RAIN","MACHINE","PACIFIC","TAPES","8-BIT","NEW AGE","DUB","GAMELAN","NIGHT DRIVE","LOST BROADCAST","JUNGLE DAWN","DEEP SEA","MODULAR","RADIOPHONIC","DAWN CASSETTE"};
 static const char *const nPace[]  = {"2 BARS","4 BARS","8 BARS","16 BARS"};
 static const char *const nAdr[]   = {"OFF","SPARSE","PATTERN"};
 static const char *const nSleep[] = {"OFF","15 MIN","30 MIN","60 MIN"};
@@ -120,7 +120,7 @@ const ParamInfo GI[G_COUNT] = {
  [G_EVSOUND]={"SOUNDS",0,127,60,F_PCT,0,"HOW FAR FILTERS, PAN AND EFFECTS WANDER"},
  [G_EVSTRAY]={"STRAY",5,127,60,F_PCT,0,"HOW FAR FROM YOUR ORIGINAL IT MAY GET BEFORE IT TURNS BACK"},
  [G_AMB]={"AMBIENT",0,1,0,F_ENUM,nOnOff,"MAKES SLOW MUSIC BY ITSELF, IN THE KEY SET ON EFFECTS"},
- [G_AMOOD]={"MOOD",0,14,0,F_ENUM,nMood,"THE SOUNDS AND THE CHARACTER"},
+ [G_AMOOD]={"MOOD",0,17,0,F_ENUM,nMood,"THE SOUNDS AND THE CHARACTER"},
  [G_ABUSY]={"BUSY",0,127,55,F_PCT,0,"HOW MANY NOTES"},
  [G_APACE]={"CHORDS",0,3,1,F_ENUM,nPace,"HOW LONG EACH CHORD LASTS"},
  [G_ADRUM]={"DRUMS",0,2,0,F_ENUM,nAdr,"SPARSE = A FEW SOFT HITS. PATTERN = YOUR OWN BEAT UNDERNEATH"},

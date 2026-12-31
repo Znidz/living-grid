@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Living grid looks</title>
-<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Eleven looks (Tiles, Ripples, Plasma, Starfield, Mosaic, Kaleidoscope, Video feedback, Oil lamp, Glass, Prism, Mandala) with switchable bloom, rainbow, trails, scanlines, CRT, noise and heartbeat effects, and fifteen moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
+<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Eleven looks (Tiles, Ripples, Plasma, Starfield, Mosaic, Kaleidoscope, Video feedback, Oil lamp, Glass, Prism, Mandala) with switchable bloom, rainbow, trails, scanlines, CRT, noise and heartbeat effects, and eighteen moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
 <style>
@@ -30,7 +30,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 @media(max-width:640px){#ctl{grid-template-columns:1fr 1fr;justify-items:center}#fx{margin:0 0 4px}#btn{grid-column:1/-1;grid-row:2}dl{grid-template-columns:1fr}td,th{font-size:14px}}
 </style></head><body><div class="w">
 <h1>Living grid looks</h1>
-<p>64 squares that live and die like Conway's Game of Life, playing live. Every note from GROOVE-36's Ambient engine brings squares to life, and the chords set the colours. Leave it running, touch a square, or use the sticks. Pick a look below, and press <b>Mood</b> to go round all fifteen moods.</p>
+<p>64 squares that live and die like Conway's Game of Life, playing live. Every note from GROOVE-36's Ambient engine brings squares to life, and the chords set the colours. Leave it running, touch a square, or use the sticks. Pick a look below, and press <b>Mood</b> to go round all eighteen moods.</p>
 <div id="pick"></div>
 <div id="stage"><canvas id="c"></canvas><div id="say" aria-live="polite"></div><button id="snd">Turn the sound on</button></div>
 <div id="fx" role="group" aria-label="Effects"></div>
@@ -51,7 +51,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <div><dt>Oil lamp</dt><dd>A 1960s light show. Each square is a glass dish of coloured ink, and the ink runs through to its neighbours when they come alive.</dd></div>
 <div><dt>Glass</dt><dd>Translucent tiles of coloured glass over a slow light. Living tiles swell and overlap, and their colours mix.</dd></div>
 <div><dt>Prism</dt><dd>Every square is a cut prism. Each note aims a beam from the edge of the screen at its tile, and it leaves as a rainbow. Another light drifts over from above.</dd></div>
-<div><dt>Mandala</dt><dd>Draws a mandala from the middle outwards, a little with every note, then draws a new one over it as the old one fades. Living squares colour the petals. Some of them slowly turn.</dd></div>
+<div><dt>Mandala</dt><dd>A palace with four gates, laid out of small tiles from the middle outwards. Then the next is laid over it as the old one is taken away. Some of them slowly turn.</dd></div>
 </dl>
 <h2>The newest moods</h2>
 <dl>
@@ -65,6 +65,9 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <div><dt>Lost Broadcast</dt><dd>A half-remembered tune from an old educational film, on a worn tape. Faded colours, and the picture wobbles too.</dd></div>
 <div><dt>Jungle Dawn</dt><dd>The airy pads and rolling bass of atmospheric jungle, without the drums. Green and purple mist.</dd></div>
 <div><dt>Deep Sea</dt><dd>Very low drones, sonar and bubbles. Each square is a small jellyfish.</dd></div>
+<div><dt>Modular</dt><dd>In the style of Wendy Carlos: two analogue synth voices hand a baroque figure back and forth over a walking bass, and warm horns take over when they rest. Midnight blue, amber and cream.</dd></div>
+<div><dt>Radiophonic</dt><dd>In the style of the BBC Radiophonic Workshop: tape loops of test tones, twangs and rings, each of its own length, under a wavering oscillator that slides from note to note. Pale green, like an old monochrome set.</dd></div>
+<div><dt>Dawn Cassette</dt><dd>In the style of the home-made new age tapes on Sounds of the Dawn: a hum that never stops, slow strings, a brushed zither, a stream and a few birds, on a worn cassette. The sky just before sunrise.</dd></div>
 </dl>
 <h2>What the controls do</h2>
 <table><tr><th>Control</th><th>Sound</th><th>Picture</th></tr>
@@ -81,7 +84,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <script>{
 const TH=@@THUMBS@@;
 const $=i=>document.getElementById(i),SR=44100,N=12,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
-const NAMES=['Tiles','Ripples','Plasma','Starfield','Mosaic','Kaleidoscope','Video feedback','Oil lamp','Glass','Prism','Mandala'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes','8-bit','New Age','Dub','Gamelan','Night Drive','Lost Broadcast','Jungle Dawn','Deep Sea'],K={HUE:0,BPM:1,SLOW:2,CLEAN:3,SOFT:4,OWN:5,C0:6,BIT:15,SKY:19,S0:20,SUN:29,WOB:30,SMEAR:31,RIP:32};
+const NAMES=['Tiles','Ripples','Plasma','Starfield','Mosaic','Kaleidoscope','Video feedback','Oil lamp','Glass','Prism','Mandala'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes','8-bit','New Age','Dub','Gamelan','Night Drive','Lost Broadcast','Jungle Dawn','Deep Sea','Modular','Radiophonic','Dawn Cassette'],K={HUE:0,BPM:1,SLOW:2,CLEAN:3,SOFT:4,OWN:5,C0:6,BIT:15,SKY:19,S0:20,SUN:29,WOB:30,SMEAR:31,RIP:32};
 const HEAD=`precision highp float;varying vec2 v;uniform float t,asp,h,lit,space,bass,wind;uniform vec2 dim,px;uniform vec4 fx;uniform float soft,noise;uniform sampler2D cells,cur,prev,trail,glow;
 uniform vec2 tone;uniform vec4 form;uniform vec3 air,c0,c1,c2;uniform float own;
 vec3 pal(float x){vec3 c=.5+.5*cos(6.283*(x+vec3(0.,.33,.67)));float w=.5+.5*cos(6.283*x);c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.5)*.9+vec3(.09,.06,.05),tone.y);c=mix(c,floor(c*2.+.5)*.5,form.x);c=mix(c,mix(mix(c0,c1,smoothstep(0.,.5,w)),c2,smoothstep(.5,1.,w)),own);return mix(c,mix(vec3(.05,.36,.82),vec3(.93,.98,1.),w*w),tone.x);}

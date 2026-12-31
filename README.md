@@ -34,7 +34,7 @@ The buttons are listed in [pack/README.txt](pack/README.txt). SELECT > SPEED TES
 | Path | What it is |
 | --- | --- |
 | `src/main.c`, `src/shaders.h`, `src/looks.h` | The program: squares, looks, effects, menu, buttons |
-| `src/engine/` | GROOVE-36's Ambient engine with small changes. `still.c` and `more.h` add ten moods, from Pacific to Deep Sea. How each looks is in `src/moods.h` |
+| `src/engine/` | GROOVE-36's Ambient engine with small changes. `still.c`, `more.h` and `studio.h` add thirteen moods, from Pacific to Dawn Cassette. How each looks is in `src/moods.h` |
 | `android/` | The Android app: a thin layer round the same program. GitHub builds it and tries it in an emulated phone and TV |
 | `pack/` | What goes in the zip besides the program |
 | `preview/` | The browser version. Open `preview/index.html` |
