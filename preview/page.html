@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Living grid looks</title>
-<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Nine looks (Tiles, Vector, Sprites, Weave, Ripples, Plasma, Starfield, Mosaic, Kaleidoscope) with switchable bloom, rainbow, trails, scanlines, CRT, noise, moving lines and heartbeat effects, and fifteen moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
+<meta name="claude:search" content="A playable preview of a music visualiser: 64 squares that live and die like Conway's Game of Life, glow and change colour in time with ambient music that composes itself. Seven looks (Tiles, Sprites, Ripples, Plasma, Starfield, Mosaic, Kaleidoscope) with switchable bloom, rainbow, trails, scanlines, CRT, noise, moving lines and heartbeat effects, and fifteen moods. Touch a square to play it; two on-screen sticks bend sound and picture. Dark page, retro arcade feel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
 <style>
@@ -17,7 +17,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
 button{font:500 15px/1.2 inherit;font-family:inherit;color:#dfe9ee;background:#17293a;border:1px solid #2c4559;border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
 button:hover{background:#20384d}button[aria-pressed=true]{background:#bfe3df;color:#0a1420;border-color:#bfe3df}
 :focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
-#pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#pick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 #pick button{padding:0;overflow:hidden;text-align:left}#pick img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}#pick span{display:block;padding:8px 10px}
 #ctl{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:20px;align-items:center;margin-top:18px}
 .st{width:150px;height:150px;border-radius:50%;background:#122232;border:1px solid #2c4559;position:relative;touch-action:none;cursor:grab}
@@ -26,7 +26,8 @@ button:hover{background:#20384d}button[aria-pressed=true]{background:#bfe3df;col
 #btn,#fx{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 32px;margin:0}dt{font-weight:600;font-size:18px}dd{margin:4px 0 0;color:#a9bcc6}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid #22384a}th{font-weight:600}
-@media(max-width:640px){#pick{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:124px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px;padding:4px 16px 8px}#pick button{scroll-snap-align:center}#pick span{padding:7px 8px;font-size:14px}#ctl{grid-template-columns:1fr 1fr;justify-items:center}#fx{margin:0 0 4px}#btn{grid-column:1/-1;grid-row:2}dl{grid-template-columns:1fr}td,th{font-size:14px}}
+@media(max-width:860px){#pick{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:124px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px;padding:4px 16px 8px}#pick button{scroll-snap-align:center}#pick span{padding:7px 8px;font-size:14px}}
+@media(max-width:640px){#ctl{grid-template-columns:1fr 1fr;justify-items:center}#fx{margin:0 0 4px}#btn{grid-column:1/-1;grid-row:2}dl{grid-template-columns:1fr}td,th{font-size:14px}}
 </style></head><body><div class="w">
 <h1>Living grid looks</h1>
 <p>64 squares that live and die like Conway's Game of Life, playing live. Every note from GROOVE-36's Ambient engine brings squares to life, and the chords set the colours. Leave it running, touch a square, or use the sticks. Pick a look below, and press <b>Mood</b> to go round all fifteen moods.</p>
@@ -41,9 +42,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <h2>The looks</h2>
 <dl>
 <div><dt>Tiles</dt><dd>Soft glowing squares. The plainest version of the idea, and the calmest to leave running.</dd></div>
-<div><dt>Vector</dt><dd>Nested outlines that spin as a square wakes up, drawn like the beam of an old vector arcade screen.</dd></div>
 <div><dt>Sprites</dt><dd>Each square is born as its own little 8-bit creature, so the screen fills with invaders nobody drew.</dd></div>
-<div><dt>Weave</dt><dd>Each square holds two curves and turns as the chords change, so the 64 pieces join into one shifting pattern.</dd></div>
 <div><dt>Ripples</dt><dd>Each note drops into dark water and its rings cross the others. The squares are lamps under the surface.</dd></div>
 <div><dt>Plasma</dt><dd>Slow, melting colours. The squares bend them and shine through.</dd></div>
 <div><dt>Starfield</dt><dd>Every star is one of the squares, coming towards you. New notes flare.</dd></div>
@@ -78,7 +77,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:t
 <script>{
 const TH=@@THUMBS@@;
 const $=i=>document.getElementById(i),SR=44100,N=12,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
-const NAMES=['Tiles','Vector','Sprites','Weave','Ripples','Plasma','Starfield','Mosaic','Kaleidoscope'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes','8-bit','New Age','Dub','Gamelan','Night Drive','Lost Broadcast','Jungle Dawn','Deep Sea'],K={HUE:0,BPM:1,SLOW:2,CLEAN:3,SOFT:4,OWN:5,C0:6,BIT:15,SKY:19,S0:20,SUN:29,WOB:30,SMEAR:31,RIP:32};
+const NAMES=['Tiles','Sprites','Ripples','Plasma','Starfield','Mosaic','Kaleidoscope'],MOODS=['Calm','Dark','Space','Rain','Machine','Pacific','Tapes','8-bit','New Age','Dub','Gamelan','Night Drive','Lost Broadcast','Jungle Dawn','Deep Sea'],K={HUE:0,BPM:1,SLOW:2,CLEAN:3,SOFT:4,OWN:5,C0:6,BIT:15,SKY:19,S0:20,SUN:29,WOB:30,SMEAR:31,RIP:32};
 const HEAD=`precision highp float;varying vec2 v;uniform float t,asp,h,lit,space,bass,wind;uniform vec2 dim,px;uniform vec4 fx;uniform float soft,noise;uniform sampler2D cells,cur,prev,trail,glow;
 uniform vec2 tone;uniform vec4 form;uniform vec3 air,c0,c1,c2;uniform float own;
 vec3 pal(float x){vec3 c=.5+.5*cos(6.283*(x+vec3(0.,.33,.67)));float w=.5+.5*cos(6.283*x);c=mix(c,mix(vec3(dot(c,vec3(.33))),c,.5)*.9+vec3(.09,.06,.05),tone.y);c=mix(c,floor(c*2.+.5)*.5,form.x);c=mix(c,mix(mix(c0,c1,smoothstep(0.,.5,w)),c2,smoothstep(.5,1.,w)),own);return mix(c,mix(vec3(.05,.36,.82),vec3(.93,.98,1.),w*w),tone.x);}
@@ -92,14 +91,9 @@ void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec
  if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,hit=k.b;
 `;
 const DRAW=[`float d=box(f,.33+.05*e)-.06;float m=smoothstep(.02,-.02,d);c=m*(q*(.045+e*(.75+.35*(f.y+.5)))+vec3(hit*.55)*smoothstep(.4,.0,length(f)))+q*smoothstep(.03,.0,abs(d))*(.05+.35*e);if(form.y>.01){float fa=f.y>abs(f.x)?.42:f.x>abs(f.y)?.10:-f.x>abs(f.y)?.22:0.,gl=fract(t*.09+hash(id)*3.);c+=form.y*m*(vec3(fa*e)+vec3(1.,.97,.9)*(.25+.75*e)*smoothstep(.09,.0,abs(f.x+f.y*.6+1.-gl*9.)));}if(form.x>.01){vec2 z=floor((f+.5)*10.);float E=floor(e*4.+.5)*.25,B=step(1.,min(z.x,z.y))*step(max(z.x,z.y),8.),hi=max(step(z.x,1.),step(8.,z.y)),lo=max(step(8.,z.x),step(z.y,1.));vec3 w=q*(.05+E*(.62+.38*hi-.34*lo*(1.-hi)))+vec3(.55*E+.2*hit)*step(abs(z.x-3.),.5)*step(abs(z.y-6.),.5)+vec3(.45*floor(hit*3.+.5)/3.);c=mix(c,B*w,form.x);}if(form.z>.01)c=mix(c,q*(smoothstep(.055,.0,abs(d))*(.10+1.15*e)+smoothstep(.16,.0,abs(d))*.30*e+m*.10*e)+vec3(hit*.6)*smoothstep(.05,.0,abs(d)),form.z);if(form.w>.01){float ph=t*1.1+hash(id)*6.28;vec2 p=f;p*=.78;p.y-=.04*sin(ph)*e+.05;float R=.25+.03*sin(ph+1.)*e,D=length(vec2(p.x,p.y*1.15))-R,dm=smoothstep(.05,-.05,D)*smoothstep(-.05,.01,p.y+.02*cos(p.x*48.)),rim=smoothstep(.06,.0,abs(D))*smoothstep(-.02,.02,p.y);float x=p.x+.025*sin(p.y*20.+ph*2.),tn=smoothstep(.34,.05,abs(fract(x*11.)-.5))*smoothstep(R,R*.6,abs(p.x))*smoothstep(-.42,-.04,p.y)*step(p.y,.0);c=mix(c,q*((.06+1.25*e)*(dm*.72+rim*.70+tn*.62)+.35*e*e*smoothstep(.5,.1,length(p)))+vec3(hit*.5)*dm,form.w);}`,
-`float w=.030,a=t*.35*(k.a>.5?1.:-1.)*e;vec2 p=f;c=q*.10*smoothstep(w,.0,abs(box(p,.44)));
- for(int i=0;i<4;i++){float I=float(i),R=.60*(.35+.65*e)*(1.-I*.22)*smoothstep(.0,.12,e);p=rot(a*(1.+I*.8)+I*.35*e)*f;if(max(abs(f.x),abs(f.y))<.49)c+=pal(k.g+h+I*.07)*(smoothstep(w,.0,abs(box(p,R*.80)))*1.1+.006/(abs(box(p,R*.80))+.02))*smoothstep(.05,.3,e);}
- c+=vec3(hit)*(smoothstep(.03,.0,abs(f.x))+smoothstep(.03,.0,abs(f.y)))*smoothstep(.5,.1,length(f));`,
 `vec2 s=floor((f+.5)*10.)-1.;c=q*.03*step(max(abs(f.x),abs(f.y)),.47);if(s.x>=0.&&s.x<8.&&s.y>=0.&&s.y<8.){float mx=s.x<4.?s.x:7.-s.x;float S=floor(k.a*200.),bob=mod(floor(t*1.2+S),2.);
  float on=step(.47+.055*(3.-mx)-.02*(s.y>1.&&s.y<6.?3.:0.),hash(vec2(mx+S*3.,s.y+S*7.)+(s.y<1.5?bob*13.:0.)));if(mx==2.&&s.y==4.)on=0.;if(mx==3.&&s.y>2.&&s.y<6.)on=1.;
- vec2 w=fract((f+.5)*10.)-.5;on*=smoothstep(.52,.42,max(abs(w.x),abs(w.y)));c+=on*(pal(k.g+h+s.y*.025)*(.05+.95*e)+hit*.6);}`,
-`vec2 p=rot(k.a*6.2832)*f;if(max(abs(p.x),abs(p.y))>.5)p=clamp(p,-.5,.5);float a=length(p-.5),b=length(p+.5),d=min(abs(a-.5),abs(b-.5)),d2=min(min(abs(a-.32),abs(b-.32)),min(abs(a-.68),abs(b-.68)));
- vec3 q2=pal(k.g+h+.12+.1*sin(t*.3+(id.x+id.y)*.4));c=q*smoothstep(.075,.045,d)*(.16+.95*e)+q2*smoothstep(.035,.015,d2)*(.08+.6*e*e)+vec3(hit*.7)*smoothstep(.06,.0,d);`];
+ vec2 w=fract((f+.5)*10.)-.5;on*=smoothstep(.52,.42,max(abs(w.x),abs(w.y)));c+=on*(pal(k.g+h+s.y*.025)*(.05+.95*e)+hit*.6);}`];
 const FS=DRAW.map(d=>HEAD+GRID+d+`}
  if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec4 l=ln[i];if(l.z>.01){float x=(l.x<.5?g.x:g.y)-l.y;if(x>=0.&&x<1.)s=max(s,l.z*mix(pal(l.w+h),vec3(1.),.35+.65*tone.x));}}c+=.25*s;}
  gl_FragColor=vec4(c*lit,1.);}`);
@@ -153,13 +147,13 @@ const cv=$('c'),gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:
 const RF=Math.random,FXN=['Bloom','Trails','Rainbow','Scanlines','CRT tube','Lo-fi noise','Lines','Heartbeat'],PRE=NAMES.map(()=>[1,1,1,1,1,1,1,1]);let fxs=[...PRE[0]];
 function grid(){const tall=cv.height>cv.width;W=full&&!tall?16:8;H=full?(tall?17:12):8;const n=W*H,F=()=>new Float32Array(n);al=new Uint8Array(n);en=F();hu=F();fl=F();tu=F();tt=F();age=F();ct=new Uint8Array(n*4);for(let i=0;i<n;i++){tu[i]=tt[i]=RF()<.5?0:1;if(RF()<.3)born(i,RF()*.3)}}
 const at=(x,y)=>((y+H)%H)*W+(x+W)%W;
-function born(i,c){al[i]=1;age[i]=0;hu[i]=c;if(style===2)tu[i]=tt[i]=RF();else if(style===3)tt[i]+=1}
+function born(i,c){al[i]=1;age[i]=0;hu[i]=c;if(style===1)tu[i]=tt[i]=RF()}
 function hitCell(x,y,c,n=2){if(n>0||RF()<.25){rings.unshift([x+.5,y+.5,0,n>2?1.3:1]);rings.length>10&&rings.pop()}const i=at(x,y);born(i,c);fl[i]=1;for(let k=0;k<n;k++){const j=at(x+(RF()*3|0)-1,y+(RF()*3|0)-1);if(!al[j])born(j,c+.03)}}
 function live(){const nx=new Uint8Array(al.length),c=new Float32Array(al.length);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let n=0,s=0;const i=at(x,y);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(a||b){const j=at(x+a,y+b);if(al[j]){n++;s+=hu[j]}}nx[i]=al[i]?(n===2||n===3)&&age[i]<9:n===3;c[i]=n?s/n+.025:0}
  for(let i=0;i<al.length;i++){if(nx[i]&&!al[i])born(i,c[i]);else if(al[i]&&!nx[i])al[i]=0;age[i]++}}
 /* with 'Squares play the notes' on, up to three newborn squares sound at each step, and the engine keeps only its chords and bass */
 function sing(old){const b=[];for(let i=0;i<al.length;i++)if(al[i]&&!old[i])b.push(i);for(let k=0;k<3&&b.length;k++){const i=b.splice(RF()*b.length|0,1)[0];setTimeout(()=>E.play(52+Math.round(i%W*28/W)+(i>=al.length/2?12:0),55+RF()*30|0),k*(RF()<.5?180:360));fl[i]=.8}}
-function take(){const p=paused?-1:now();while(q.length&&q[0].at<=p){const e=q.shift();if(e.P){if(!frozen)tock();if(e.ch.length===4&&e.ch+''!==cht+''){cht=e.ch;for(let i=0;i<tt.length;i++)if(style===3&&RF()<.45)tt[i]+=1}continue}
+function take(){const p=paused?-1:now();while(q.length&&q[0].at<=p){const e=q.shift();if(e.P){if(!frozen)tock();if(e.ch.length===4&&e.ch+''!==cht+''){cht=e.ch;}continue}
  const c=(cht[ni++%4]-.4)*.5,x=cl((e.n-48)/40,0,.999)*W|0;if(shot&&e.t===9){hitCell(shot[0],shot[1],c,3);shot=null}else if(e.t===9)hitCell(x,RF()*H|0,c);else if(e.t===8){bass=1;const X=RF()*W|0,Y=RF()*H|0;for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])hitCell(X+a,Y+b,c,0);if(lk[K.RIP]>.5)rips.push([X+.5,Y+.5,0])}else{wind=1;for(let k=0;k<3;k++)hitCell(RF()*W|0,RF()*H|0,c+.15,0)}}}
 let rips=[],rings=[],ni=0,tick=0,runs=[],nl=0,bt=0,btt=0;const lines=new Float32Array(24),lnon=[0,0,0,0,0,0];
 /* once for each step (sixteenth note) of the engine: moves the highlights on (each stays lit for its step, then fades fast) and beats the heart */
@@ -180,7 +174,7 @@ function draw(p,to,tx,o={}){const U=n=>p.u[n]??(p.u[n]=gl.getUniformLocation(p,n
 const RG=new Float32Array(40);
 /* what the newer looks need: the squares smoothed and the rings. Only the one in use is worked out */
 function feed(dd){const put=(x,w,h,f,d)=>{gl.bindTexture(gl.TEXTURE_2D,x);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,f,w,h,0,f,gl.UNSIGNED_BYTE,d)};
- if(style===5||style===7){const w=2*W+1,h=2*H+1,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x>>1,Y=y>>1,l=[at(X,Y)];if(x&1)l.push(at(X+1,Y));if(y&1)l.push(at(X,Y+1));if(x&y&1)l.push(at(X+1,Y+1));let a=0,b=0,m=l[0];for(const i of l){a+=ct[i*4];b+=ct[i*4+2];if(ct[i*4]>ct[m*4])m=i}const o=(y*w+x)*4;d[o]=a/l.length;d[o+1]=ct[m*4+1];d[o+2]=b/l.length;d[o+3]=255}put(htex,w,h,gl.RGBA,d)}
+ if(style===3||style===5){const w=2*W+1,h=2*H+1,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x>>1,Y=y>>1,l=[at(X,Y)];if(x&1)l.push(at(X+1,Y));if(y&1)l.push(at(X,Y+1));if(x&y&1)l.push(at(X+1,Y+1));let a=0,b=0,m=l[0];for(const i of l){a+=ct[i*4];b+=ct[i*4+2];if(ct[i*4]>ct[m*4])m=i}const o=(y*w+x)*4;d[o]=a/l.length;d[o+1]=ct[m*4+1];d[o+2]=b/l.length;d[o+3]=255}put(htex,w,h,gl.RGBA,d)}
  for(const r of rings){r[2]+=dd*2.1;r[3]*=Math.exp(-dd*.42)}RG.fill(0);rings.forEach((r,i)=>RG.set(r,i*4));}
 function frame(ms){requestAnimationFrame(frame);const d=Math.min(.1,(ms-last)/1000||0);last=ms;
  for(const[k,s]of[['L',L],['R',R]]){if(!held[k]){const m=Math.exp(-d/5);s[0]*=m;s[1]*=m}$(k).firstChild.style.transform=`translate(${s[0]*46}px,${-s[1]*46}px)`}
@@ -190,7 +184,7 @@ function frame(ms){requestAnimationFrame(frame);const d=Math.min(.1,(ms-last)/10
  /* rings that run outwards from a gong */rips=rips.filter(r=>{r[2]+=dd*3.2;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=at(x,y),q=Math.abs(Math.hypot(x-r[0],y-r[1])-r[2]);if(q<.8)fl[i]=Math.max(fl[i],.8*(1-q/.8)*Math.exp(-r[2]*.16))}return r[2]<Math.max(W,H)*1.2});
  for(let i=0;i<al.length;i++){const w=al[i]?.72+.28*Math.sin(T*.7+i*2.3):0;en[i]+=(w-en[i])*Math.min(1,d*(al[i]?2.6:.9));fl[i]*=Math.exp(-d*2.4);tu[i]+=(tt[i]-tu[i])*Math.min(1,d*4);ct[i*4]=cl(en[i]+fl[i]*.3,0,1)*255;ct[i*4+1]=(hu[i]-Math.floor(hu[i]))*255;ct[i*4+2]=fl[i]*255;ct[i*4+3]=style===2?tu[i]*255:(tu[i]/4-Math.floor(tu[i]/4))*255}
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ctex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,ct);
- if(style>3)feed(dd);draw(P[style],fb.s,style>3?{cells:ctex,hi:htex}:{cells:ctex},{ln:1});const a=fb['t'+fi],b=fb['t'+(fi^=1)];if(fxs[1])draw(Q.feed,b,{prev:a.x,cur:fb.s.x},{keep:Math.pow(.955+.03*cl(R[1],-1,1)+.022*lk[K.SMEAR]*(1-cl(R[1],0,1)),d*60),hue:(fxs[2]?.05*d*60:.008)*(1-Math.max(clean,lk[K.SKY],lk[K.OWN]*.85))});
+ if(style>1)feed(dd);draw(P[style],fb.s,style>1?{cells:ctex,hi:htex}:{cells:ctex},{ln:1});const a=fb['t'+fi],b=fb['t'+(fi^=1)];if(fxs[1])draw(Q.feed,b,{prev:a.x,cur:fb.s.x},{keep:Math.pow(.955+.03*cl(R[1],-1,1)+.022*lk[K.SMEAR]*(1-cl(R[1],0,1)),d*60),hue:(fxs[2]?.05*d*60:.008)*(1-Math.max(clean,lk[K.SKY],lk[K.OWN]*.85))});
  if(fxs[0]){const src=fxs[1]?b:fb.s;draw(Q.bright,fb.b0,{cur:src.x},{px:[1/src.w,1/src.h]});for(let k=0;k<2;k++){draw(Q.blur,fb.b1,{cur:fb.b0.x},{px:[(1+k)/fb.b0.w,0]});draw(Q.blur,fb.b0,{cur:fb.b1.x},{px:[0,(1+k)/fb.b0.h]})}}
  const pale=Math.max(clean,lk[K.SKY]);if(pale>.01)draw(Q.sky,fb.k,{});const old=1-pale,bk=.35*fxs[7];/* the heartbeat: glow, trails and rainbow dim between beats and swell on them */draw(Q.mix,null,{cur:fb.s.x,trail:b.x,glow:fb.b0.x,sky:fb.k.x},{fx:[fxs[0]*(.6+.55*old)*(1-.5*bk+1.7*bk*bt),fxs[1]*.8*(1-.4*pale)*(1-.45*bk+1.1*bk*bt),fxs[2]*(1-.8*pale)*(1-.3*bk+1.2*bk*bt),fxs[3]*.85],soft:fxs[4]*.9,noise:fxs[5]*.8*(1-.4*pale)*(1+.5*lk[K.WOB]),px:[0,cv.height/3]})}
 
