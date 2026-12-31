@@ -2,7 +2,7 @@
  * Each one reads the same squares, so the music and the Game of Life drive them all: cells, one dot per square, and hi, the
  * same squares smoothed, with a seamless edge (r = how alive, g = colour, b = just hit). RINGS and SHEETS: how many rings and
  * sheets of stars to draw, fewer on a slow machine; ECHOES: how deep FEEDBACK goes.
- * FEEDBACK, OILLAMP, GLASS and PRISM are only in the preview so far. GL( ) turns the text between its brackets into a string. */
+ * FEEDBACK, OILLAMP, GLASS, PRISM and MANDALA are only in the preview so far. GL( ) turns the text between its brackets into a string. */
 #define GL(...) #__VA_ARGS__
 #define TOP GL( \
 uniform sampler2D hi,past;uniform float cell;uniform vec4 ring[RINGS];uniform vec3 cursor; \
@@ -75,3 +75,20 @@ void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec
   vec3 gls=q*(.022+e*(.16+.20*fc))+rb(fract(ph))*(pool*(.12+1.05*e)+.24*e+.75*k.b)*(.35+.65*fc)*(1.-.35*tb)+Lt*(.66+.75*e*(.4+.8*fc)); \
   float ed=max(smoothstep(.014,.0,abs(mx-.205)),smoothstep(.014,.0,abs(r.x-r.y))*(1.-tb));gls+=(q*.4+.35)*ed*(.05+.30*e+.45*pool*e)+vec3(.45)*smoothstep(.02,.0,abs(mx-.44))*(.10+.45*e)*fc; \
   c=mix(Lt*.66,gls,m);}else c=beams(g)*.66;vec2 pp=(g-P);c+=vec3(.045,.045,.05)*exp(-dot(pp,pp)*.10);gl_FragColor=vec4((c+CU(g))*lit,1.);})
+/* MANDALA: drawn ring by ring from the middle, all its petals at once. Then the next is drawn over it while it fades. The living squares fill the petals. md: which one, how much is drawn, how far it and the last one have turned */
+#define MANDALA GL(uniform vec4 md; \
+vec4 ring1(float r,float a,float j,float sd,float N,float pr){float h1=hash(vec2(sd*1.7+3.,j*2.3+1.)),h2=hash(vec2(j*5.1+2.,sd*3.1)),n=N*(j>3.5||(h2>.6&&j>1.5)?2.:1.),w=.136,q=clamp(pr*8.-j,0.,1.);if(q<=0.||j<0.||j>6.5)return vec4(0.); \
+ float A=a*n/6.28318+.5*mod(j,2.),i=floor(A),u=fract(A)-.5,y=r/w-j,pw=6.28318/n*max(r,.02)/w,x=u*pw,d=9.,s=0.,fi=0.; \
+ if(h1<.34){float H=1.42,z=clamp(y/H,0.,1.),W0=min(pw*.47,.62)*sin(3.14159*pow(z,.85));d=abs(abs(x)-W0)*.85+step(H,y)*9.+step(y,0.)*9.;s=z;fi=smoothstep(.04,-.06,abs(x)-W0*.80);if(h2<.55){float d2=abs(abs(x)-W0*.48)*.9+step(H*.72,y)*9.+step(y,0.)*9.;d=min(d,d2);}} \
+ else if(h1<.52){vec2 c=vec2(x,y-.52);float R=min(.34,pw*.40);d=abs(length(c)-R);d=min(d,length(c)-.05);s=abs(atan(c.x,-c.y))/3.14159;fi=smoothstep(.04,-.05,length(c)-R*.8);} \
+ else if(h1<.70){float yy=.18+.78*cos(3.14159*u),sl=2.45*sin(3.14159*u)/pw;d=abs(y-yy)/sqrt(1.+sl*sl);float y2=yy-.24;d=min(d,abs(y-y2)/sqrt(1.+sl*sl));s=1.-abs(u)*2.;fi=smoothstep(.0,.10,y2-y)*step(.05,y);} \
+ else if(h1<.86){float yy=.95-1.7*abs(u),sl=1.7/pw,nm=sqrt(1.+sl*sl);d=abs(y-yy)/nm;s=1.-abs(u)*2.;fi=smoothstep(.02,.12,(yy-y)/nm-.05)*step(.05,y);vec2 c=vec2((.5-abs(u))*pw,y-.62);d=min(d,length(c)-.07);} \
+ else{d=max(abs(x),max(.08-y,y-.62));vec2 c=vec2(x,y-.80);d=min(d,abs(length(c)-.15));s=clamp(y*.8,0.,1.);fi=smoothstep(.04,-.04,length(vec2(x,y-.36)/vec2(min(pw*.30,.3),.34))-1.);} \
+ float rl=abs(y),sr=abs(u)*2.;float on=smoothstep(q+.02,q-.02,s*.92),ln1=smoothstep(.085,.025,d)*on;ln1=max(ln1,smoothstep(.065,.02,rl)*smoothstep(q*2.+.02,q*2.-.02,sr)*.8); \
+ float pen=exp(-(s*.92-q)*(s*.92-q)*260.)*smoothstep(.20,.0,d)*step(q,.995);return vec4(ln1,fi*smoothstep(.80,1.,q),pen,i+n*8.);} \
+vec3 mand(vec2 p,float sd,float pr,float tn){float r=length(p);if(r>1.12)return vec3(0.);float a=atan(p.y,p.x)+tn+6.28318*2.,j0=floor(r/.136),hs=hash(vec2(sd,7.7)),N=hs<.25?6.:hs<.6?8.:hs<.8?10.:12.;vec3 c=vec3(0.); \
+ for(int k=0;k<2;k++){float j=j0-float(k);vec4 m=ring1(r,a,j,sd,N,pr);if(m.x+m.y+m.z>.003){float i=mod(m.w,8.);vec4 kk=texture2D(cells,(vec2(mod(m.w,dim.x),mod(j+sd*3.,dim.y))+.5)/dim);vec3 q=pal(h+j*.085+hs*.3+mod(i,2.)*.10+kk.g*.35); \
+  c+=q*m.y*(.05+.62*kk.r*kk.r+.5*kk.b)*(1.-.5*float(k))+mix(q,vec3(1.),.30)*m.x*(.64+.30*kk.r)+vec3(1.,.98,.92)*m.z*1.3*clamp(r*5.,.25,1.);}}return c;} \
+void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,p=(v-.5)*vec2(asp,1.)/(min(asp,1.)*.5)*1.03,id=floor(g),f=abs(fract(g)-.5);vec3 c=vec3(0.); \
+ if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);float b=max(f.x,f.y);c=pal(k.g+h)*smoothstep(.44,.40,b)*(.028+.17*k.r+.16*k.b);} \
+ float of=1.-smoothstep(.04,.62,md.y);if(of>.004)c+=mand(p,mod(md.x+96.,97.),1.,md.w)*of*of;c+=mand(p,md.x,md.y,md.z);gl_FragColor=vec4((c+CU(g))*lit,1.);})
