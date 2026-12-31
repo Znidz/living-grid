@@ -17,7 +17,7 @@
 #include "font_data.h"
 #include "shaders.h"
 #include "moods.h"
-#define VERSION "0.3"
+#define VERSION "0.4"
 #include <unistd.h>
 #ifdef __ANDROID__
 #define ANDROID_ 1
@@ -30,9 +30,9 @@ static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
 enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_LINES, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_QUIT = O_COUNT + !ANDROID_, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
-static const char *const n_look[] = { "TILES", "SPRITES" }, *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_often[] = { "OFF", "NOW AND THEN", "SOMETIMES", "OFTEN" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
+static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_often[] = { "OFF", "NOW AND THEN", "SOMETIMES", "OFTEN" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
-    { "look", "LOOK", n_look, 2, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 0 },
+    { "look", "LOOK", look_name, LOOKS, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 0 },
     { "bloom", "BLOOM", n_amt, 4, 2 }, { "trails", "TRAILS", n_amt, 4, 2 }, { "rainbow", "RAINBOW", n_amt, 4, 2 }, { "scanlines", "SCANLINES", n_amt, 4, 2 }, { "tube", "CRT TUBE", n_amt, 4, 2 }, { "noise", "NOISE", n_amt, 4, 2 }, { "lines", "LINES", n_often, 4, 2 }, { "heartbeat", "HEARTBEAT", n_amt, 4, 2 },
     { "wander", "CHANGE BY ITSELF", n_on, 2, 1 }, { "sleep", "SLEEP TIMER", n_sleep, 4, 0 } };
 static float amt(int o) { static const float a[4] = { 0, .4f, .75f, 1.1f }; return a[O[o].v]; }
@@ -69,13 +69,14 @@ static float L[2], R[2], stick[4]; static int frozen, paused;
 static int at(int x, int y) { return (y + H) % H * W + (x + W) % W; }
 static float colour(void) { return (chd[nc++ & 3] - .4f) * .5f; }
 static void born(int i, float c) { al[i] = 1; age[i] = 0; hu[i] = c; id_[i] = rf(); }
-static void hit(int x, int y, float c, int n) { const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
+static float ring[8][4]; static int nring;      /* RIPPLES: a ring for each note: where, how far out, how strong */
+static void hit(int x, int y, float c, int n) { if (n || rf() < .25f) { float *r = ring[nring++ & 7]; r[0] = x + .5f; r[1] = y + .5f; r[2] = 0; r[3] = n > 2 ? 1.3f : 1; } const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
 static int sw = 640, sh = 480;                                 /* the screen, in pixels: any shape */
 static void grid_size(int *w, int *h)                          /* filling the screen: 9 squares across the short side (12 if it is nearly square), as many as fit along the long one */
 {
     const float a = sw > sh ? (float)sw / sh : (float)sh / sw; const int s = a < 1.5f ? 12 : 9, l = cl(s * a + .5f, s, 32); *w = *h = 8; if (O[O_GRID].v) { *w = sw > sh ? l : s; *h = sw > sh ? s : l; }
 }
-static void grid_new(void) { grid_size(&W, &H); nrun = 0; memset(ln, 0, sizeof ln); memset(lnon, 0, sizeof lnon); memset(al, 0, sizeof al); memset(en, 0, sizeof en); memset(fl, 0, sizeof fl); for (int i = 0; i < W * H; i++) if (rf() < .3f) born(i, rf() * .3f); curx = W / 2 - 1; cury = H / 2; }
+static void grid_new(void) { grid_size(&W, &H); nrun = 0; memset(ring, 0, sizeof ring); memset(ln, 0, sizeof ln); memset(lnon, 0, sizeof lnon); memset(al, 0, sizeof al); memset(en, 0, sizeof en); memset(fl, 0, sizeof fl); for (int i = 0; i < W * H; i++) if (rf() < .3f) born(i, rf() * .3f); curx = W / 2 - 1; cury = H / 2; }
 static void sing(int x, int y, int vel) { amb_play(52 + x * 28 / W + (y >= H / 2 ? 12 : 0), vel); }
 static struct { int x, y, wait; } song[3]; static int nsong;
 static void live(void)                                         /* Conway's rules, on a grid whose edges join, plus old age so that nothing stands still */
@@ -111,12 +112,12 @@ static void tock(void)
 GLF(X)
 #undef X
 static SDL_Window *win; static SDL_GLContext ctx; static float VW = 640, VH = 480; static int unit = 1;      /* text is laid out on a sheet of VW x VH, which has the shape of the screen. unit: how many pixels make one dot of the old screen */
-enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, t_cells, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too, 3 (big screens only) the finished picture at half size as well */
+enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[LOOKS][2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, t_cells, t_hi, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn at half size, 2 and the glow and rainbow simpler too, 3 (big screens only) the finished picture at half size as well */
 static GLuint shader(GLenum k, const char *def, const char *src) { const char *s[2] = { def, src }; GLuint h = gCreateShader(k); gShaderSource(h, 2, s, 0); gCompileShader(h); GLint ok; gGetShaderiv(h, GL_COMPILE_STATUS, &ok); if (!ok) { char l[900]; gGetShaderInfoLog(h, 900, 0, l); printf("shader: %s\n", l); } return h; }
 static GLuint prog(const char *vs, const char *def, const char *fs)
 {
     GLuint p = gCreateProgram(); gAttachShader(p, shader(GL_VERTEX_SHADER, "", vs)); gAttachShader(p, shader(GL_FRAGMENT_SHADER, def, fs)); gBindAttribLocation(p, 0, "p"); gLinkProgram(p); GLint ok; gGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) printf("shader link failed\n");
-    gUseProgram(p); static const char *n[] = { "cur", "prev", "trail", "glow", "sky" }; for (int i = 0; i < 5; i++) gUniform1i(gGetUniformLocation(p, n[i]), i); gUniform1i(gGetUniformLocation(p, "cells"), 0); return p;
+    gUseProgram(p); static const char *n[] = { "cur", "prev", "trail", "glow", "sky", "hi" }; for (int i = 0; i < 6; i++) gUniform1i(gGetUniformLocation(p, n[i]), i); gUniform1i(gGetUniformLocation(p, "cells"), 0); return p;
 }
 static GLuint texture(int w, int h, GLenum f, const void *d, int q)
 {
@@ -131,7 +132,7 @@ static void targets(void)
     for (int i = 0; i < NFB; i++) { if (fb[i].t) { gDeleteFramebuffers(1, &fb[i].f); gDeleteTextures(1, &fb[i].t); } fb[i].w = sz[i][0]; fb[i].h = sz[i][1]; fb[i].t = texture(fb[i].w, fb[i].h, GL_RGBA, 0, GL_LINEAR); gGenFramebuffers(1, &fb[i].f); gBindFramebuffer(GL_FRAMEBUFFER, fb[i].f); gFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fb[i].t, 0);
         if (gCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) printf("framebuffer %d incomplete\n", i); gClear(GL_COLOR_BUFFER_BIT); }
 }
-static struct { GLuint p; const char *n; GLint at; } known[512]; static void gl_things(void);
+static struct { GLuint p; const char *n; GLint at; } known[2048]; static void gl_things(void);
 static int gl_init(int windowed)
 {
     SDL_SetHint("SDL_OPENGL_ES_DRIVER", "1");                     /* handhelds have GLES, not desktop OpenGL */
@@ -147,19 +148,20 @@ static int gl_init(int windowed)
 }
 static void gl_things(void)                                    /* everything we keep in the graphics chip. Android can throw it away while the app is in the background, so this can run again */
 {
-    memset(fb, 0, sizeof fb); memset(p_mix, 0, sizeof p_mix); memset(known, 0, sizeof known);
+    memset(fb, 0, sizeof fb); memset(p_mix, 0, sizeof p_mix); memset(p_look, 0, sizeof p_look); memset(known, 0, sizeof known);
     gPixelStorei(GL_UNPACK_ALIGNMENT, 1); gClearColor(0, 0, 0, 1); gEnableVertexAttribArray(0);
-    static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST);
-    for (int i = 0; i < 2; i++) p_look[i] = prog(VS, "", FS_LOOK[i]); p_trail = prog(VS, "", FS_TRAIL); p_bright = prog(VS, "", FS_BRIGHT); p_blur = prog(VS, "", FS_BLUR); p_txt = prog(VS_TXT, "", FS_TXT);
+    static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST); t_hi = texture(17, 17, GL_RGBA, 0, GL_LINEAR);
+    p_trail = prog(VS, "", FS_TRAIL); p_bright = prog(VS, "", FS_BRIGHT); p_blur = prog(VS, "", FS_BLUR); p_txt = prog(VS_TXT, "", FS_TXT);
     p_sky = prog(VS, "", FS_SKY); p_copy = prog(VS, "", FS_COPY);
     targets();
 }
 static GLuint mixer(int i) { if (!p_mix[i]) { char d[120]; snprintf(d, sizeof d, "%s%s%s%s%s", i & 1 ? "#define TRAILS\n" : "", i & 2 ? "#define RAINBOW\n" : "", i & 4 ? "#define TUBE\n" : "", i & 8 ? "#define NOISE\n" : "", i & 16 ? "#define SKY\n" : ""); p_mix[i] = prog(VS, d, FS_MIX); } return p_mix[i]; }      /* made when first needed */
+static GLuint looker(int i, int few) { if (i < 2) few = 0; if (!p_look[i][few]) p_look[i][few] = prog(VS, few ? "#define RINGS 5\n#define SHEETS 5\n" : "#define RINGS 8\n#define SHEETS 7\n", FS_LOOK[i]); return p_look[i][few]; }
 static float now_[K_N]; static struct Rip { float x, y, r; } rip[4]; static int nrip;      /* the look of the mood, on its way from one to the next (moods.h) */
 static double T; static float hue = .08f, bass, lit = .9f, menu_in;
 static GLint U(GLuint p, const char *n)                       /* asking the driver where a setting lives is slow, so ask once */
 {
-    unsigned h = ((unsigned)(uintptr_t)n * 31 + p * 7) & 511; for (int k = 0; k < 512; k++, h = (h + 1) & 511) { if (known[h].n == n && known[h].p == p) return known[h].at; if (!known[h].n) { known[h].n = n; known[h].p = p; return known[h].at = gGetUniformLocation(p, n); } } return gGetUniformLocation(p, n);
+    unsigned h = ((unsigned)(uintptr_t)n * 31 + p * 7) & 2047; for (int k = 0; k < 2048; k++, h = (h + 1) & 2047) { if (known[h].n == n && known[h].p == p) return known[h].at; if (!known[h].n) { known[h].n = n; known[h].p = p; return known[h].at = gGetUniformLocation(p, n); } } return gGetUniformLocation(p, n);
 }
 static void use(GLuint p, int to)
 {
@@ -176,6 +178,7 @@ static void text(float x, float y, const char *s) { for (; *s; s++, x += 8) { co
 
 /* ---------------------------------------------------------------- what is on the screen besides the squares */
 static char said[64]; static float said_t; static void say(const char *s) { snprintf(said, sizeof said, "%s", s); said_t = 2.6f; }
+#define TESTS (2 + 2 * LOOKS)
 static int menu, row, test = -1; static float test_t; static double t_frame, t_worst; static int t_n, t_slow; static float slow_for;
 static int touch_ui, tv; static float bar_t;                    /* a phone or tablet; a television. bar_t: how long the buttons on the screen stay */
 static const char *const n_bar[5] = { "MENU", "MOOD", "LOOK", "NEW", "FREEZE" };
@@ -188,18 +191,24 @@ static void words(void)
     if (!menu && said_t <= 0 && test < 0 && bar_t <= 0) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if (menu) {
         menu_box(); rect(box.x, box.y, box.w, box.h, -1, -1, 0, 0); ink(0, .02f, .05f, .78f);
-        for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * 420, y = box.y + 10 + i % box.rows * box.rh; if (i == row) { rect(x + 8, y, 404, box.rh - 1, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } const float ty = y + (box.rh - 16) / 2; text(x + 20, ty, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(x + 180, ty, O[i].names[O[i].v]); if (i == M_TEST) text(x + 180, ty, "ONE MINUTE"); ink(.85f, 1, .95f, 1); }
+        for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * 420, y = box.y + 10 + i % box.rows * box.rh; if (i == row) { rect(x + 8, y, 404, box.rh - 1, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } const float ty = y + (box.rh - 16) / 2; text(x + 20, ty, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(x + 180, ty, O[i].names[O[i].v]); if (i == M_TEST) text(x + 180, ty, "80 SECONDS"); ink(.85f, 1, .95f, 1); }
         const char *s = touch_ui ? "TAP TO CHANGE   TAP OUTSIDE TO CLOSE" : tv ? "LEFT, RIGHT: CHANGE   OK: CHOOSE   BACK: CLOSE" : "LEFT, RIGHT: CHANGE   A: OK   SELECT: CLOSE"; text(VW / 2 - strlen(s) * 4, box.y + box.h - 32, s); ink(.5f, .7f, .75f, 1); }
     else {
         if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.07f, .13f, .18f, .72f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 4, VH - 56, n_bar[i]); ink(.85f, 1, .95f, a); }
-        if (said_t > 0 || test >= 0) { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF 12", test + 1); const char *s = test >= 0 ? b : said; const float w = strlen(s) * 8 + 20, y = VH - (touch_ui ? 106 : 40); rect(VW / 2 - w / 2, y, w, 24, -1, -1, 0, 0); const float a = test >= 0 ? 1 : cl(said_t * 2, 0, 1); ink(0, 0, 0, .6f * a); text(VW / 2 + 10 - w / 2, y + 4, s); ink(.85f, 1, .95f, a); } }
+        if (said_t > 0 || test >= 0) { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF %d", test + 1, TESTS); const char *s = test >= 0 ? b : said; const float w = strlen(s) * 8 + 20, y = VH - (touch_ui ? 106 : 40); rect(VW / 2 - w / 2, y, w, 24, -1, -1, 0, 0); const float a = test >= 0 ? 1 : cl(said_t * 2, 0, 1); ink(0, 0, 0, .6f * a); text(VW / 2 + 10 - w / 2, y + 4, s); ink(.85f, 1, .95f, a); } }
     gDisable(GL_BLEND);
 }
 static float cell(void) { const float a = (float)sw / sh; return (a / W < 1.f / H ? a / W : 1.f / H) * (O[O_GRID].v ? 1 : .94f); }      /* the size of a square: 1 is the height of the screen */
+static void smooth(void)                                       /* the squares at twice the size plus one, each new dot the average of its neighbours: what PLASMA and MOSAIC look at */
+{
+    static unsigned char b[65 * 65 * 4]; const int w = 2 * W + 1, h = 2 * H + 1; unsigned char *o = b;
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++, o += 4) { const int X = x / 2, Y = y / 2, l[4] = { at(X, Y), at(X + (x & 1), Y), at(X, Y + (y & 1)), at(X + (x & 1), Y + (y & 1)) }; int a = 0, c = 0, m = l[0]; for (int i = 0; i < 4; i++) { a += ct[l[i] * 4]; c += ct[l[i] * 4 + 2]; if (ct[l[i] * 4] > ct[m * 4]) m = l[i]; } o[0] = a / 4; o[1] = ct[m * 4 + 1]; o[2] = c / 4; o[3] = 255; }
+    bind(5, t_hi); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, b);
+}
 static void draw(float d)
 {
     for (int i = 0; i < W * H; i++) { ct[i * 4] = cl(en[i] + fl[i] * .3f, 0, 1) * 255; ct[i * 4 + 1] = (hu[i] - floorf(hu[i])) * 255; ct[i * 4 + 2] = fl[i] * 255; ct[i * 4 + 3] = id_[i] * 255; }
-    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); GLuint p = p_look[O[O_LOOK].v]; use(p, F_SCENE); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); gUniform4fv(U(p, "ln"), 6, ln[0]); quad();
+    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 3 || look == 5) smooth(); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look > 1) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); gUniform4fv(U(p, "ln"), 6, ln[0]); quad();
     int src = F_SCENE; const int trails = O[O_TRAIL].v > 0;
     const float bk = beatk[O[O_BEAT].v], bg = 1 - .5f * bk + 1.7f * bk * bt;      /* dims between beats, swells on them */
     const float pale = fmaxf(now_[K_CLEAN], now_[K_SKY]); if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1) + .022f * now_[K_SMEAR] * (1 - cl(R[1], 0, 1)), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - fmaxf(pale, .85f * now_[K_OWN])), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
@@ -217,22 +226,22 @@ static void piece(void) { static const int up[5] = { 2, 3, 5, 7, 8 }; root = (ro
 static void log_line(const char *what)                          /* one line about the last few seconds */
 {
     if (t_n < 2) return; lock(1); const double load = a_n ? a_busy / a_n * 100 : 0, worst = a_worst * 100; const int late = a_late; a_busy = a_worst = 0; a_n = a_late = 0; lock(0);
-    printf("%-9s %-7s %-7s quality %d: %5.1f pictures a second, slowest %4.0f ms, %d slow | sound uses %3.0f%% of its time, worst %3.0f%%, %d gaps\n", what, n_look[O[O_LOOK].v], n_mood[O[O_MOOD].v], quality, t_n / t_frame, t_worst * 1000, t_slow, load, worst, late); fflush(stdout); t_frame = t_worst = 0; t_n = t_slow = 0;
+    printf("%-9s %-12s %-14s quality %d: %5.1f pictures a second, slowest %4.0f ms, %d slow | sound uses %3.0f%% of its time, worst %3.0f%%, %d gaps\n", what, look_name[O[O_LOOK].v], n_mood[O[O_MOOD].v], quality, t_n / t_frame, t_worst * 1000, t_slow, load, worst, late); fflush(stdout); t_frame = t_worst = 0; t_n = t_slow = 0;
 }
-static int keep_[O_COUNT], keepq;
-static void test_step(void)                                     /* 2 looks x 3 qualities x with and without the old television, 5 seconds each */
+static int keep_[O_COUNT], keepq, lookq[LOOKS];      /* lookq: the quality each look turned out to need, plus one */
+static void test_step(void)                                     /* TILES at its best, with and without the old television, then every look at the two lighter qualities. 5 seconds each */
 {
-    if (test >= 0) log_line(test % 2 ? "plain" : "old tv"); else { for (int i = 0; i < O_COUNT; i++) keep_[i] = O[i].v; keepq = quality; log_line("before"); printf("speed test\n"); }
-    if (++test == 12) { test = -1; for (int i = 0; i < O_COUNT; i++) O[i].v = keep_[i]; quality = keepq; targets(); printf("speed test done\n"); fflush(stdout); say("DONE. SEE LOG.TXT"); return; }
-    O[O_LOOK].v = test / 6; quality = test / 2 % 3; for (int i = O_BLOOM; i <= O_NOISE; i++) O[i].v = 2; if (test % 2) O[O_SCAN].v = O[O_TUBE].v = O[O_NOISE].v = 0; targets(); test_t = 0;
+    if (test >= 0) log_line(test == 1 ? "plain" : "old tv"); else { for (int i = 0; i < O_COUNT; i++) keep_[i] = O[i].v; keepq = quality; log_line("before"); printf("speed test\n"); }
+    if (++test == TESTS) { test = -1; for (int i = 0; i < O_COUNT; i++) O[i].v = keep_[i]; quality = keepq; targets(); printf("speed test done\n"); fflush(stdout); say("DONE. SEE LOG.TXT"); return; }
+    O[O_LOOK].v = test < 2 ? 0 : test / 2 - 1; quality = test < 2 ? 0 : 1 + test % 2; for (int i = O_BLOOM; i <= O_NOISE; i++) O[i].v = 2; if (test == 1) O[O_SCAN].v = O[O_TUBE].v = O[O_NOISE].v = 0; targets(); test_t = 0;
 }
 static void change(int o, int by)
 {
-    O[o].v = (O[o].v + by + O[o].n) % O[o].n; if (o == O_MOOD) mood(O[o].v); if (o == O_GRID) grid_new(); if (o == O_SLEEP) { lock(1); PJ.g[G_ASLEEP] = O[o].v; lock(0); }
+    O[o].v = (O[o].v + by + O[o].n) % O[o].n; if (o == O_LOOK && lookq[O[o].v] && lookq[O[o].v] != quality + 1) quality = lookq[O[o].v] - 1, targets(); if (o == O_MOOD) mood(O[o].v); if (o == O_GRID) grid_new(); if (o == O_SLEEP) { lock(1); PJ.g[G_ASLEEP] = O[o].v; lock(0); }
 }
 static void press(int b)
 {
-    idle = 0; char s[64]; if (test >= 0) { test = 11; test_t = 9; return; }
+    idle = 0; char s[64]; if (test >= 0) { test = TESTS - 1; test_t = 9; return; }
     if (b == B_SEL) { sel_used = 0; return; }
     if (held[B_SEL]) { sel_used = 1; if (b == B_START) quit = 1; return; }
     if (menu) {
@@ -244,7 +253,7 @@ static void press(int b)
         case B_A: lock(1); sing(curx, cury, 95); lock(0); hit(curx, cury, colour(), 3); curt = 3; break;
         case B_B: frozen = !frozen; say(frozen ? "FROZEN" : "MOVING AGAIN"); break;
         case B_X: piece(); say("NEW PIECE"); break; case B_Y: mood((O[O_MOOD].v + 1) % MOODS); snprintf(s, sizeof s, "MOOD: %s", n_mood[O[O_MOOD].v]); say(s); break;
-        case B_L1: case B_R1: change(O_LOOK, b == B_L1 ? -1 : 1); say(n_look[O[O_LOOK].v]); break;
+        case B_L1: case B_R1: change(O_LOOK, b == B_L1 ? -1 : 1); say(look_name[O[O_LOOK].v]); break;
         case B_L2: case B_R2: change(O_LEAD, 1); say(n_lead[O[O_LEAD].v]); break;
         case B_START: paused = !paused; volto = paused ? 0 : 1; say(paused ? "PAUSED" : "PLAYING"); break; }
 }
@@ -306,7 +315,7 @@ static void step(float d)
     static int waspos; if (pos != waspos) { waspos = pos; if (!paused && !frozen) tock(); }
     said_t -= d; curt -= d; if (!fg[0].on) bar_t -= d; menu_in += ((menu ? 1 : 0) - menu_in) * cl(d * 8, 0, 1); if (paused) return;
     for (int i = 0; i < n; i++) { const float c = colour(); if (e[i].t == T_SYN2) hit(cl((e[i].note - 48) / 40.f, 0, .999f) * W, ri(H), c, 2); else if (e[i].t == T_SYN1) { bass = 1; const int x = ri(W), y = ri(H); for (int k = 0; k < 4; k++) hit(x + k % 2, y + k / 2, c, 0); if (now_[K_RIP] > .5f) rip[nrip++ & 3] = (struct Rip) { x + .5f, y + .5f, .01f }; } else for (int k = 0; k < 3; k++) hit(ri(W), ri(H), c + .15f, 0); }
-    look_step(now_, O[O_MOOD].v, warm_ ? cl(d * .9f, 0, 1) : 1); warm_ = 1; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); for (int i = 0; i < 6; i++) if (!lnon[i]) ln[i][2] *= expf(-d * 9); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mood_look[O[O_MOOD].v][K_HUE] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
+    look_step(now_, O[O_MOOD].v, warm_ ? cl(d * .9f, 0, 1) : 1); warm_ = 1; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); for (int i = 0; i < 6; i++) if (!lnon[i]) ln[i][2] *= expf(-d * 9); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); for (int i = 0; i < 8; i++) ring[i][2] += dd * 2.1f, ring[i][3] *= expf(-dd * .42f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mood_look[O[O_MOOD].v][K_HUE] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
     if (!frozen && (life += dd * (1 + L[1] * (L[1] > 0 ? 1.6f : .75f))) > mood_look[O[O_MOOD].v][K_SLOW]) { life = 0; live(); }
     for (int k = 0; k < 4; k++) if (rip[k].r > 0) { rip[k].r += dd * 3.2f; for (int i = 0; i < W * H; i++) { const float q = fabsf(hypotf(i % W - rip[k].x, i / W - rip[k].y) - rip[k].r); if (q < .8f) fl[i] = fmaxf(fl[i], .8f * (1 - q / .8f) * expf(-rip[k].r * .16f)); } if (rip[k].r > 40) rip[k].r = 0; }      /* rings that run outwards from a gong */
     for (int i = 0; i < W * H; i++) { const float w = al[i] ? .72f + .28f * sinf(fmod(T, 6283.185) * .7f + i * 2.3f) : 0; en[i] += (w - en[i]) * cl(d * (al[i] ? 2.6f : .9f), 0, 1); fl[i] *= expf(-d * 2.4f); }
@@ -334,7 +343,7 @@ int main(int argc, char **argv)
         if (shot && ++nf == frames) { unsigned char *b = malloc(sw * sh * 4); gReadPixels(0, 0, sw, sh, GL_RGBA, GL_UNSIGNED_BYTE, b); FILE *f = fopen(shot, "wb"); if (f) { fprintf(f, "P6 %d %d 255\n", sw, sh); for (int y = sh - 1; y >= 0; y--) for (int x = 0; x < sw; x++) fwrite(b + (y * sw + x) * 4, 1, 3, f); fclose(f); } free(b); quit = 1; }
         SDL_GL_SwapWindow(win);
         if (test >= 0) { if ((test_t += real) > 5) test_step(); }
-        else { slow_for = real > .022 ? slow_for + real : slow_for > 0 ? slow_for - real * .5f : 0; if (warm > 120 && slow_for > 4 && quality < ((sw < sh ? sw : sh) > 600 ? 3 : 2)) { log_line("too slow"); quality++; slow_for = 0; targets(); } if (since > (warm < 4000 ? 10 : 120)) { since = 0; log_line("running"); } }      /* often at first, then every two minutes, so the card is not kept busy */
+        else { slow_for = real > .022 ? slow_for + real : slow_for > 0 ? slow_for - real * .5f : 0; if (warm > 120 && slow_for > 4 && quality < ((sw < sh ? sw : sh) > 600 ? 3 : 2)) { log_line("too slow"); quality++; slow_for = 0; targets(); lookq[O[O_LOOK].v] = quality + 1; } if (since > (warm < 4000 ? 10 : 120)) { since = 0; log_line("running"); } }      /* often at first, then every two minutes, so the card is not kept busy */
     }
     if (!shot) opts(1); log_line("at the end"); volto = 0; if (adev && !shot) SDL_Delay(350); if (adev) SDL_CloseAudioDevice(adev); SDL_Quit(); return 0;
 }

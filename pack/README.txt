@@ -1,4 +1,4 @@
-LIVING GRID (working title) 0.3 for the R36S
+LIVING GRID (working title) 0.4 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 
@@ -15,7 +15,8 @@ X                a new piece, in a new key
 Y                next mood: Calm, Dark, Space, Rain, Machine, Pacific, Tapes, 8-Bit,
                  New Age, Dub, Gamelan, Night Drive, Lost Broadcast, Jungle Dawn, Deep Sea
 B                freeze
-L1, R1           Tiles or Sprites
+L1, R1           the look: Tiles, Sprites, Ripples, Plasma, Starfield,
+                 Mosaic or Kaleidoscope
 L2, R2           the music lights the squares, or the squares play the notes
 START            pause
 SELECT           menu: every effect, the moving highlights, the heartbeat,
@@ -23,6 +24,6 @@ SELECT           menu: every effect, the moving highlights, the heartbeat,
 SELECT + START   quit
 
 SPEED TEST
-SELECT > SPEED TEST takes one minute. The results are in livinggrid/log.txt.
+SELECT > SPEED TEST takes 80 seconds. The results are in livinggrid/log.txt.
 
 Free software: GPL-3.0-or-later. Source: https://github.com/Znidz/living-grid

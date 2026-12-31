@@ -11,7 +11,11 @@ static const char *VS = "attribute vec2 p; varying vec2 v; void main(){ v=p; gl_
 "void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);\n" \
 " if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,hit=k.b;\n"
 #define GRID_END " if(cursor.z>0.&&abs(id.x-cursor.x)<.5&&abs(id.y-cursor.y)<.5)c+=vec3(.8)*cursor.z*step(.43,max(abs(f.x),abs(f.y)))*step(.2,min(abs(f.x),abs(f.y)));}\n if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec4 l=ln[i];if(l.z>.01){float x=(l.x<.5?g.x:g.y)-l.y;if(x>=0.&&x<1.)s=max(s,l.z*mix(pal(l.w+h),vec3(1.),.35+.65*tone.x));}}c+=.25*s;}\n gl_FragColor=vec4(c*lit,1.);}"
-static const char *const FS_LOOK[] = {
+#include "looks.h"
+#define MORE HEAD "uniform sampler2D cells;" TOP "\n"
+#define LOOKS 7
+static const char *const look_name[LOOKS] = { "TILES", "SPRITES", "RIPPLES", "PLASMA", "STARFIELD", "MOSAIC", "KALEIDOSCOPE" };
+static const char *const FS_LOOK[LOOKS] = {
 /* TILES */ GRID
 "float R=.27+.05*e;vec2 b=abs(f)-R;float d=length(max(b,0.))+min(max(b.x,b.y),0.)-.06;float m=smoothstep(.02,-.02,d);\n"
 "c=m*(q*(.045+e*(.75+.35*(f.y+.5)))+vec3(hit*.55)*smoothstep(.4,.0,length(f)))+q*smoothstep(.03,.0,abs(d))*(.05+.35*e);\n"
@@ -25,7 +29,7 @@ static const char *const FS_LOOK[] = {
 "vec2 z=(f+.5)*10.,s=floor(z)-1.;c=q*.03*step(max(abs(f.x),abs(f.y)),.47);\n"
 "if(s.x>=0.&&s.x<8.&&s.y>=0.&&s.y<8.){float mx=s.x<4.?s.x:7.-s.x,S=floor(k.a*255.+.5),bob=mod(floor(t*1.2+S),2.);\n"
 " float on=step(.47+.055*(3.-mx)-.02*(s.y>1.&&s.y<6.?3.:0.),hash(vec2(mx+S*3.,s.y+S*7.)+(s.y<1.5?bob*13.:0.)));if(mx==2.&&s.y==4.)on=0.;if(mx==3.&&s.y>2.&&s.y<6.)on=1.;\n"
-" vec2 w=fract(z)-.5;on*=smoothstep(.52,.42,max(abs(w.x),abs(w.y)));c+=on*(pal(k.g+h+s.y*.025)*(.05+.95*e)+hit*.6);}\n" GRID_END };
+" vec2 w=fract(z)-.5;on*=smoothstep(.52,.42,max(abs(w.x),abs(w.y)));c+=on*(pal(k.g+h+s.y*.025)*(.05+.95*e)+hit*.6);}\n" GRID_END, MORE RIPPLES, MORE PLASMA, MORE STARFIELD, MORE MOSAIC, MORE KALEIDOSCOPE };
 static const char *FS_TRAIL = HEAD "uniform sampler2D cur,prev; uniform mat3 hue; uniform float keep,beat;\n"
 "void main(){vec2 p=v-.5;float a=.004*sin(t*.13);p=vec2(p.x-p.y*a,p.y+p.x*a)*(.9915-.004*bass-.014*beat);vec3 o=hue*texture2D(prev,p+.5).rgb*keep-.005,c=texture2D(cur,v).rgb;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(clamp(max(o,c*smoothstep(.15,.6,m)),0.,1.),1.);}";
 /* the sky behind the PACIFIC mood, and the sunrise behind NEW AGE: made small and stretched, which suits clouds */

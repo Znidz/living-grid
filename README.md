@@ -4,7 +4,7 @@
 
 Ambient music that writes itself, with a grid of 64 squares that live and die to it, a bit like Conway's Game of Life. Leave it running, or bend the sound and picture with the sticks and buttons. For Android phones, tablets and TVs, and for the R36S handheld (Knulli).
 
-**State:** version 0.3, an early test. It has been tried on a PC, on an emulated phone and TV, and on an emulated ARM processor, but not yet on a real phone, TV or R36S.
+**State:** version 0.4, an early test. It has been tried on a PC, on an emulated phone and TV, and on an emulated ARM processor, but not yet on a real phone, TV or R36S.
 
 **Download:** the [Releases page](https://github.com/Znidz/living-grid/releases) has the Android app and the R36S zip.
 
@@ -27,13 +27,13 @@ To leave, use Home, or QUIT in the menu.
 2. Copy `Living Grid.sh` and the `livinggrid` folder into `roms/ports` on the card.
 3. Refresh the games list and open Ports > Living Grid.
 
-The buttons are listed in [pack/README.txt](pack/README.txt). SELECT > SPEED TEST takes one minute and writes its results to `livinggrid/log.txt`.
+The buttons are listed in [pack/README.txt](pack/README.txt). SELECT > SPEED TEST takes 80 seconds and writes its results to `livinggrid/log.txt`.
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
-| `src/main.c`, `src/shaders.h` | The program: squares, looks, effects, menu, buttons |
+| `src/main.c`, `src/shaders.h`, `src/looks.h` | The program: squares, looks, effects, menu, buttons |
 | `src/engine/` | GROOVE-36's Ambient engine with small changes. `still.c` and `more.h` add ten moods, from Pacific to Deep Sea. How each looks is in `src/moods.h` |
 | `android/` | The Android app: a thin layer round the same program. GitHub builds it and tries it in an emulated phone and TV |
 | `pack/` | What goes in the zip besides the program |
