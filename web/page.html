@@ -48,8 +48,9 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0;c
 <script>{
 @@CORE@@
 // ---- the page round it. Everything above comes from preview/page.html, so both always look and sound the same
-const LV=['Off','Low','Medium','High'],AMT=[0,.53,1,1.47],KEY='living-grid',O={look:0,mood:5,lead:0,fill:1,fx:[2,2,2,2,2,2,2],wander:1,sleep:0};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in O)if(typeof s[k]===typeof O[k])O[k]=s[k];O.look=cl(O.look|0,0,NAMES.length-1);O.mood=cl(O.mood|0,0,MOODS.length-1);O.fx=FXN.map((_,i)=>cl(O.fx[i]??2|0,0,3))}catch{}
+const LV=['Off','Low','Medium','High'],AMT=[0,.53,1,1.47],KEY='living-grid',O={look:0,mood:5,lead:0,fill:1,fx:[3,3,3,2,1,1,1],wander:1,sleep:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in O)if(typeof s[k]===typeof O[k])O[k]=s[k];O.fx=String(O.fx)==='2,2,2,2,2,2,2'?[3,3,3,2,1,1,1]/* the first defaults, kept by mistake rather than chosen */:FXN.map((_,i)=>cl(O.fx[i]??2|0,0,3))}catch{}
+O.look=Math.random()*NAMES.length|0;O.mood=Math.random()*MOODS.length|0;/* every visit opens somewhere new */
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...O,sleep:0}))}catch{}};
 let sayT,barT,quietT=0,away=0,started=false,sleepAt=0,rough=1;
 const body=document.body,open=()=>!$('menu').hidden;
