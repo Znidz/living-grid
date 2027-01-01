@@ -259,13 +259,13 @@ static void press(int b)
     switch (b) {
         case B_UP: cury = (cury + 1) % H; curt = 3; break; case B_DOWN: cury = (cury + H - 1) % H; curt = 3; break; case B_LEFT: curx = (curx + W - 1) % W; curt = 3; break; case B_RIGHT: curx = (curx + 1) % W; curt = 3; break;
         case B_A: lock(1); sing(curx, cury, 95); lock(0); hit(curx, cury, colour(), 3); curt = 3; break;
-        case B_B: frozen = !frozen; say(frozen ? "FROZEN" : "MOVING AGAIN"); break;
+        case B_B: frozen = !frozen; printf("freeze %d\n", frozen); say(frozen ? "FROZEN" : "MOVING AGAIN"); break;
         case B_X: piece(); say("NEW PIECE"); break; case B_Y: mood((O[O_MOOD].v + 1) % MOODS); snprintf(s, sizeof s, "MOOD: %s", n_mood[O[O_MOOD].v]); say(s); break;
         case B_L1: case B_R1: change(O_LOOK, b == B_L1 ? -1 : 1); say(look_name[O[O_LOOK].v]); break;
         case B_L2: case B_R2: change(O_LEAD, 1); say(n_lead[O[O_LEAD].v]); break;
         case B_START: paused = !paused; volto = paused ? 0 : 1; say(paused ? "PAUSED" : "PLAYING"); break; }
 }
-static void button(int b, int down) { if (b < 0 || held[b] == down) return; if (down) press(b); held[b] = down; if (!down && b == B_SEL && !sel_used) { menu = !menu; idle = 0; if (!menu) opts(1); } }
+static void button(int b, int down) { if (b < 0 || held[b] == down) return; if (down) press(b); held[b] = down; if (!down && b == B_SEL && !sel_used) { menu = !menu; idle = 0; printf("menu %s\n", menu ? "open" : "shut"); if (!menu) opts(1); } }
 static int gc_btn(int b) { if (ANDROID_) { if (b <= SDL_CONTROLLER_BUTTON_Y) { static const int m[] = { B_A, B_B, B_X, B_Y }; return b < 0 ? -1 : m[b]; } }      /* pads for Android have A at the bottom */
     switch (b) { case SDL_CONTROLLER_BUTTON_DPAD_UP: return B_UP; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return B_DOWN; case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return B_LEFT; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return B_RIGHT; case SDL_CONTROLLER_BUTTON_B: return B_A; case SDL_CONTROLLER_BUTTON_A: return B_B; case SDL_CONTROLLER_BUTTON_Y: return B_X; case SDL_CONTROLLER_BUTTON_X: return B_Y; case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return B_L1; case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return B_R1; case SDL_CONTROLLER_BUTTON_BACK: return B_SEL; case SDL_CONTROLLER_BUTTON_START: return B_START; } return -1; }      /* the same as GROOVE-36 */
 static int js_btn(int b) { static const int m[] = { B_A, B_B, B_Y, B_X, B_L1, B_R1, B_L2, B_R2, B_UP, B_DOWN, B_LEFT, B_RIGHT, B_SEL, B_START }; return b >= 0 && b < 14 ? m[b] : -1; }

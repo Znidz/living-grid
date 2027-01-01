@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tries the app in the emulator that is running: starts it, touches it (or, on a television, presses the remote), turns the screen, leaves and
 # comes back. Pictures go to shots/. Fails if the app is not running at the end.   android/try.sh phone|tv
-K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone
+K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone shots/remote-bad
 snap() { adb exec-out screencap -p > "shots/$K-$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent $k; sleep .6; done; }
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system accelerometer_rotation 0
@@ -11,6 +11,12 @@ for t in 1 2 3; do T=40 adb shell am start -W -n $P/.GridActivity 2>&1 | grep -E
 sleep 12; adb shell dumpsys window | grep -m1 mCurrentFocus | grep $P || { echo "something else is in front: starting it again"; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 10; }; snap 1; SZ=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SZ%x*}; H=${SZ#*x}; echo "screen $W x $H"
 if [ "$K" = tv ]; then
   key DPAD_LEFT DPAD_UP DPAD_CENTER; snap 2; key BACK; sleep 1; snap 3; for l in 2 3 4 5 6 7 8 9 10 11; do key DPAD_CENTER; sleep 3; snap look$l; done; key DPAD_DOWN DPAD_CENTER; sleep 1; snap 4; key BACK; sleep 4; snap 5
+  # a remote as Android sees a real one (arrows, OK and Back on one device), because "input keyevent" comes from no device at all and SDL treats the two differently
+  log() { adb shell run-as $P cat files/log.txt | grep -cE "$1"; }; M=$(log '^menu'); F=$(log '^freeze')
+  r() { printf '{"id":1,"command":"inject","events":[1,%d,1,0,0,0]}{"id":1,"command":"delay","duration":150}{"id":1,"command":"inject","events":[1,%d,0,0,0,0]}{"id":1,"command":"delay","duration":2500}' $1 $1; }
+  { printf '{"id":1,"command":"register","name":"Test remote","vid":6353,"pid":37888,"bus":"bluetooth","configuration":[{"type":100,"data":[1]},{"type":101,"data":[103,105,106,108,158,172,353]}]}{"id":1,"command":"delay","duration":5000}'; r 353; r 158; r 108; r 158; } > build/remote.json
+  adb push build/remote.json /data/local/tmp/remote.json > /dev/null; adb shell uinput /data/local/tmp/remote.json; sleep 2; snap 7
+  M=$(($(log '^menu') - M)); F=$(($(log '^freeze') - F)); adb shell run-as $P cat files/log.txt | grep controller; echo "tv remote: Back twice gave $M menu changes and $F freezes"; [ "$M $F" = "2 0" ] || touch shots/remote-bad
 else
   adb shell input tap $((W/2)) $((H/3)); sleep 1; snap 2; adb shell input swipe $((W/2)) $((H/2)) $((W*9/10)) $((H/3)) 1500; snap 3
   adb shell input tap $((W/10)) $((H*95/100)); sleep 4; snap 4; adb shell input tap $((W/2)) $((H/50)); sleep 1
@@ -34,3 +40,4 @@ for i in range(0,len(s),4000): print('PIC',s[i:i+4000])
 P
 [ "$(adb get-state 2> /dev/null)" = device ] || { echo "$K: the emulator itself is gone"; touch shots/gone; exit 1; }
 adb shell pidof $P > /dev/null && echo "$K: still running" || { echo "$K: NOT RUNNING"; exit 1; }
+[ ! -e shots/remote-bad ] || { echo "$K: BACK ON A REMOTE DOES NOT OPEN AND SHUT THE MENU"; exit 1; }
