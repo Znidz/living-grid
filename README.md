@@ -53,6 +53,7 @@ On Linux, with `pip install ziglang` and the SDL2 and GLES2 development packages
     ./build.sh pc         # a version for this computer: ./living-grid-pc --window
     ./preview/build.sh    # preview/index.html
     android/build.sh      # the Android app; needs the Android SDK and NDK
+    PLAY=1 android/build.sh   # the same for Google Play: no UPDATE, no internet, and an .aab
 
 ## Licence
 

@@ -19,10 +19,15 @@ jobs:
         include:
           - { kind: phone, api: 34, target: google_apis, arch: x86_64, abi: x86_64, profile: pixel_6 }
           - { kind: tv, api: 34, target: android-tv, arch: x86, abi: x86, profile: tv_1080p }
+          # the Google Play version, which aims for Android 16
+          - { kind: phone, api: 36, target: google_apis, arch: x86_64, abi: x86_64, profile: pixel_6, play: 1 }
+          - { kind: tv, api: 34, target: android-tv, arch: x86, abi: x86, profile: tv_1080p, play: 1 }
+    env: { PLAY: '${{ matrix.play }}' }
     steps:
       - uses: actions/checkout@v4
       - run: |
           export DEBUG=1 ABIS="${{ matrix.abi }}"; bash android/build.sh
+          [ -z "$PLAY" ] || exit 0
           # a newer one with the same key, and one with another key, to try UPDATE in the menu with
           export APP_VERSION=9.9 VERSION_CODE=99; APK=$PWD/build/good.apk bash android/build.sh > /dev/null; mv build/android/throwaway.keystore build/first.keystore; APK=$PWD/build/foreign.apk bash android/build.sh > /dev/null
       - name: Let the emulator use the hardware
@@ -53,7 +58,7 @@ jobs:
           script: bash android/try.sh ${{ matrix.kind }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-${{ matrix.kind }}", path: shots }
+        with: { name: "shots-${{ matrix.kind }}${{ matrix.play && '-play' }}", path: shots }
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -73,6 +78,9 @@ jobs:
       - run: VERSION_CODE=$((GITHUB_RUN_NUMBER + 10)) bash android/build.sh
       - uses: actions/upload-artifact@v4
         with: { name: Living-Grid-Android, path: build/Living-Grid-Android.apk, if-no-files-found: error }
+      - run: PLAY=1 VERSION_CODE=$((GITHUB_RUN_NUMBER + 10)) bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Living-Grid-Play, path: build/Living-Grid-Play.aab, if-no-files-found: error }
   release:
     needs: [ try, apk ]
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')

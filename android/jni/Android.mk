@@ -14,7 +14,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := main
 LOCAL_SRC_FILES := $(LG_ROOT)/src/main.c $(addprefix $(E_)/, engine.c glitch.c song.c oldskool.c still.c x0x/rx_acid.c x0x/rx_math.c)
 LOCAL_C_INCLUDES := $(LG_DEPS)/inc $(LG_DEPS)/inc/SDL2
-LOCAL_CFLAGS := -O3 -ffast-math -w -D_GNU_SOURCE
+LOCAL_CFLAGS := -O3 -ffast-math -w -D_GNU_SOURCE $(if $(LG_PLAY),-DPLAY_=1)
 LOCAL_STATIC_LIBRARIES := evolve
 LOCAL_SHARED_LIBRARIES := SDL2
 LOCAL_LDLIBS := -llog -lm -ldl -landroid

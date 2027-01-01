@@ -27,6 +27,7 @@ key HOME; sleep 3; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 
 lk() { adb shell "input tap $((W/2)) $((H/3)); sleep 1; input tap $((W/2)) $((H*95/100))"; sleep 2; }      # the buttons hide after 5 seconds: a touch brings them back, then LOOK
 if [ "$K" = phone ]; then for l in 02 03 04 05 06 07 08 09 10 11; do lk; snap look$l; done; lk; adb shell run-as $P grep -q MANDALA files/log.txt || { sleep 12; adb shell run-as $P grep -q MANDALA files/log.txt; } || echo "phone: LOOK DID NOT GET ROUND"; fi
 echo "--- its own log"; LOG=$(adb shell run-as $P cat files/log.txt); echo "$LOG"
+if [ -z "$PLAY" ]; then
 # UPDATE in the menu: first a version signed by somebody else, which must be refused, then a good one, which must replace the app
 python3 -I android/test/releases.py & SV=$!; adb reverse tcp:8099 tcp:8099; adb shell run-as $P sh -c "'echo http://127.0.0.1:8099/releases > files/update-from'"; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop $P; sleep 2; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 8
 said() { for t in $(seq ${2:-20}); do adb logcat -d -s LivingGrid | grep -q "update: $1" && return 0; sleep 1; done; echo "never said: $1"; return 1; }
@@ -36,6 +37,9 @@ for t in 1 2 3 4 5 6 7 8; do sleep 3; adb shell uiautomator dump /sdcard/u.xml >
 for n in re.findall(r"<node [^>]*>",sys.stdin.read()):
     if re.search(r"text=\"(update|install)\"",n,re.I) and "clickable=\"true\"" in n: a=[int(x) for x in re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n).groups()]; print((a[0]+a[2])//2,(a[1]+a[3])//2); break'); [ -n "$XY" ] && { snap u2; adb shell input tap $XY; echo "pressed the system's own button at $XY"; }
   adb shell dumpsys package $P | grep -q "versionName=9.9" && { U=1; break; }; done; sleep 3; snap u3; kill $SV; adb logcat -d -s LivingGrid | grep -vE "LOADING" | cut -c34-; [ -n "$U" ] && echo "$K: updated itself to 9.9" || { echo "$K: DID NOT UPDATE"; touch shots/update-bad; }
+else      # the Google Play version: Back must still reach it as a key, and the last line but one is ABOUT, with no UPDATE above it
+  M=$(adb shell run-as $P cat files/log.txt | grep -c "^menu"); key BACK; sleep 1; snap p1; key DPAD_UP DPAD_UP DPAD_CENTER; sleep 1; snap p2; key BACK BACK; N=$(adb shell run-as $P cat files/log.txt | grep -c "^menu"); echo "$K: Back gave $((N - M)) menu changes"; [ $((N - M)) -ge 2 ] || touch shots/update-bad
+fi
 adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log
