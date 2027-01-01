@@ -16,7 +16,7 @@ button:hover{background:#1c3445}button[aria-pressed=true]{background:#2f9e94;col
 #start p{margin:0;max-width:32ch;color:#b5d8d0}#start button{font-size:28px;min-height:60px;padding:10px 34px;background:#d9fff2;color:#00211c}
 #bar{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;padding:0 8px;transition:opacity .4s}
 #bar button{background:#0c1a25d9;flex:0 1 104px;padding:8px 4px}
-#say{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;transition:opacity .4s}#say span{background:#000a;padding:5px 14px;border-radius:3px}
+#say{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;transition:opacity .4s}#say span{display:inline-block;max-width:92vw;background:#000a;padding:5px 14px;border-radius:3px}
 .off{opacity:0;pointer-events:none}
 #menu{position:fixed;top:0;right:0;bottom:0;width:min(100%,460px);background:#04111aeb;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
 #menu[hidden],#start[hidden]{display:none}
@@ -57,7 +57,7 @@ const body=document.body,open=()=>!$('menu').hidden;
 const say=(s,ms=2400)=>{$('say').firstChild.textContent=s;$('say').classList.remove('off');clearTimeout(sayT);sayT=setTimeout(()=>$('say').classList.add('off'),ms)};
 const wake=()=>{quietT=away=0;body.classList.remove('idle');if(!started||open())return;$('bar').classList.remove('off');clearTimeout(barT);barT=setTimeout(()=>{if($('bar').contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return wake();$('bar').classList.add('off');body.classList.add('idle')},5000)};
 // the picture is drawn at a whole fraction of the screen's own dots, so the scanlines stay even
-function size(){const d=devicePixelRatio||1,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(w<2||h<2)return;const k=Math.max(1,Math.round(Math.min(w,h)/640))*rough,x=Math.ceil(w/k),y=Math.ceil(h/k);if(x===cv.width&&y===cv.height)return;const a=W,b=H,t=cv.width/cv.height;cv.width=x;cv.height=y;targets();if(Math.abs(t-x/y)>.02)grid()}
+function size(){const d=devicePixelRatio||1,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(w<2||h<2)return;const k=Math.max(1,Math.round(Math.min(w,h)/480))*rough,x=Math.ceil(w/k),y=Math.ceil(h/k);if(x===cv.width&&y===cv.height)return;const a=W,b=H,t=cv.width/cv.height;cv.width=x;cv.height=y;targets();if(Math.abs(t-x/y)>.02)grid()}
 const paint=()=>{const on=(id,i)=>document.querySelectorAll(`#${id} button`).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));on('looks',O.look);on('moods',O.mood);
  O.fx.forEach((v,i)=>on('fx'+i,v));on('o-fill',O.fill);on('o-lead',O.lead);on('o-wander',O.wander);on('o-sleep',O.sleep)};
 const setLook=(i,q)=>{O.look=style=(i+NAMES.length)%NAMES.length;if(!q)say(NAMES[style]);paint();save()},setMood=(i,q)=>{O.mood=mood=(i+MOODS.length)%MOODS.length;E.setg(0,mood);if(!q)say(MOODS[mood]);paint();save()};
@@ -80,7 +80,7 @@ $('close').onclick=()=>menu(false);
 $('start').onclick=()=>{if(started)return;started=true;$('start').hidden=true;
  try{ac=new(window.AudioContext||webkitAudioContext)({sampleRate:SR});out=ac.createGain();out.gain.value=0;out.gain.linearRampToValueAtTime(.9,ac.currentTime+2);out.connect(ac.destination);made=0;q=[];acT=ac.currentTime+.1;ac.resume()}catch{ac=null}
  if(paused){paused=false;if(!ac)t0=performance.now()/1000-made/SR}lock(1);pump();wake();
- let told=0;try{told=localStorage.getItem(KEY+'-told');localStorage.setItem(KEY+'-told','1')}catch{}told?say(NAMES[style]+', '+MOODS[mood]):say(matchMedia('(pointer:coarse)').matches?'To change settings: tap the screen, then Menu':'To change settings: click, then Menu, or press Esc',8000)};
+ let told=0;try{told=localStorage.getItem(KEY+'-told');localStorage.setItem(KEY+'-told','1')}catch{}told?say(NAMES[style]+', '+MOODS[mood]):say(matchMedia('(pointer:coarse)').matches?'Settings: tap, then Menu':'Settings: click, then Menu. Or press Esc',8000)};
 // a tap plays the square under it. Drag one finger: tone and activity. Two: speed and echo
 const play=(x,y)=>{E.play(52+Math.round(x*28/W)+(y>=H/2?12:0),90);hitCell(x,y,(cht[ni++%4]-.4)*.5,3)};
 const tap=(px,py)=>{const s=fxs[4]*.9,dx=px/innerWidth-.5,dy=.5-py/innerHeight,b=s>0?(1+(dx*dx+dy*dy)*.22*s)*1.02:1,a=cv.width/cv.height,c=Math.min(a/W,1/H)*(full?1:.97),x=Math.floor(dx*b*a/c+W/2),y=Math.floor(dy*b/c+H/2);if(x>=0&&y>=0&&x<W&&y<H){CUR[0]=x;CUR[1]=y;CUR[2]=0;play(x,y)}};
@@ -104,7 +104,7 @@ function hands(d){for(const k of down_){const[s,i,v]=ST[k];s[i]=cl(s[i]+v*d*1.8,
 let lt=0,slow=0,warm=0;function tend(ms){requestAnimationFrame(tend);const d=Math.min(.25,(ms-lt)/1000);lt=ms;hands(Math.min(d,.1));if(!started||paused)return;
  quietT+=d;if(O.wander&&quietT>240&&!frozen&&!open()&&(away+=d)>240){away=0;const k=RF()*4|0;k===0?setLook(O.look+1,1):k===1?setMood(RF()*MOODS.length|0,1):piece(1)}
  if(sleepAt){const s=(sleepAt-ms)/1000;if(ac&&s<30&&s>29-d*2)out.gain.setTargetAtTime(0,ac.currentTime,8);if(s<=0){setSleep(0);pause(true);say('Asleep. Tap to wake')}}
- if(document.hidden)return;if(++warm>90){slow=d>.03?slow+d:Math.max(0,slow-d*.5);if(slow>4&&rough<3){rough++;slow=0;warm=0;size()}}}
+ if(document.hidden)return;if(++warm>90){slow=d>.03?slow+d:Math.max(0,slow-d*.5);if(slow>4&&rough<2){rough++;slow=0;warm=0;size()}}}
 document.addEventListener('visibilitychange',()=>{down_.clear();F.clear();held={};lt=last=performance.now();warm=0;if(!document.hidden&&started&&!paused){lock(1);ac?.state!=='running'&&ac?.resume()}});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(size,120)});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();save();location.reload()});
