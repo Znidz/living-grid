@@ -17,7 +17,7 @@
 #include "font_data.h"
 #include "shaders.h"
 #include "moods.h"
-#define VERSION "0.6"
+#define VERSION "0.6.1"
 #include <unistd.h>
 #ifdef __ANDROID__
 #define ANDROID_ 1

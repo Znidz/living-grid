@@ -1,5 +1,7 @@
 Ambient music that writes itself, with a grid of squares that live and die to it. Leave it running, or bend the sound and picture with your fingers, a remote, or sticks and buttons.
 
+**New in 0.6.1:** on a TV, the Back button on the remote now opens the menu. On some remotes, such as the Chromecast's, it froze the picture instead.
+
 **New in 0.6:** three more moods, which makes eighteen. Press MOOD on a phone, or Y on a controller or the R36S.
 - **Modular:** warm early synthesizer counterpoint, in the spirit of Wendy Carlos.
 - **Radiophonic:** tape loops, bells and strange tones from an old broadcasting workshop.
