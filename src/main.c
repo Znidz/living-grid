@@ -30,7 +30,7 @@ static float rf(void) { return rand() / (RAND_MAX + 1.f); }
 static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
-enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_ABOUT = O_COUNT + !ANDROID_, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
+enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_UPDATE = O_COUNT + !ANDROID_, M_ABOUT, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
 static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC", "SQUARES" }, *const n_grid[] = { "64 SQUARES", "FILL SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MIN", "30 MIN", "60 MIN" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
     { "look", "LOOK", look_name, LOOKS, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 1 },
@@ -185,6 +185,30 @@ static void osd(float a)                                        /* what text() l
     const int fine = sh > 480; for (int i = 0; i < 8 + fine; i++) { const float *p = pass[i]; gUniform2f(U(p_txt, "off"), (p[0] + wob) / VW, p[1] / VH); gUniform4f(U(p_txt, "col"), p[2], p[3], p[4], (i < 5 ? .55f : p[5]) * a); gDrawArrays(GL_TRIANGLES, 0, vn); } vn = 0;
 }
 
+/* ---------------------------------------------------------------- UPDATE in the menu: press once to look for a newer version on GitHub, once more to get it. Nothing goes over the network before that */
+static char u_text[24] = "CHECK NOW"; static int quit, u_again;      /* u_again: start the new version when this one has ended */
+#ifdef __ANDROID__
+#include <jni.h>
+static void update(int pressed)                                /* the work is done in Update.java. 0: only ask what to show */
+{
+    JNIEnv *j = SDL_AndroidGetJNIEnv(); jobject a = SDL_AndroidGetActivity(); if (!j || !a) return; jclass c = (*j)->GetObjectClass(j, a); jmethodID m = (*j)->GetMethodID(j, c, "update", "(Z)Ljava/lang/String;");
+    jstring s = m ? (*j)->CallObjectMethod(j, a, m, (jboolean)!!pressed) : 0; if ((*j)->ExceptionCheck(j)) (*j)->ExceptionClear(j); else if (s) { const char *t = (*j)->GetStringUTFChars(j, s, 0); if (t) { snprintf(u_text, sizeof u_text, "%s", t); (*j)->ReleaseStringUTFChars(j, s, t); } (*j)->DeleteLocalRef(j, s); } (*j)->DeleteLocalRef(j, c); (*j)->DeleteLocalRef(j, a);
+}
+#else
+static char u_new[16]; static SDL_atomic_t u_busy, u_done; static int u_code;
+static int newer(const char *a, const char *b) { while (*a || *b) { const int x = strtol(a, (char **)&a, 10), y = strtol(b, (char **)&b, 10); if (x != y) return x > y; if (*a == '.') a++; else if (*a) return 0; if (*b == '.') b++; else if (*b) return 0; } return 0; }
+static int u_work(void *get)                                   /* on a thread of its own: update.sh can take a minute */
+{
+    char b[80] = ""; if (get) snprintf(b, sizeof b, "bash ./update.sh get %s", u_new); FILE *f = popen(get ? b : "bash ./update.sh look", "r"); if (!f) { u_code = 1; goto end; } b[0] = 0; if (!fgets(b, sizeof b, f)) b[0] = 0; u_code = pclose(f); if (!get && !u_code) { b[strcspn(b, "\n")] = 0; snprintf(u_new, sizeof u_new, "%s", b); }
+end: printf("update: %s %s, %d\n", get ? "get" : "look", u_new, u_code); SDL_AtomicSet(&u_done, get ? 2 : 1); return 0;
+}
+static void update(int pressed)
+{
+    const int d = SDL_AtomicGet(&u_done); if (d) { SDL_AtomicSet(&u_done, 0); SDL_AtomicSet(&u_busy, 0); if (u_code) { snprintf(u_text, sizeof u_text, d == 2 && u_code >> 8 > 1 ? "NOT INSTALLED" : "NO CONNECTION"); u_new[0] = 0; } else if (d == 2) { u_again = quit = 1; } else if (newer(u_new, VERSION)) snprintf(u_text, sizeof u_text, "GET %s", u_new); else { snprintf(u_text, sizeof u_text, "UP TO DATE"); u_new[0] = 0; } }
+    if (!pressed || SDL_AtomicGet(&u_busy)) return; SDL_AtomicSet(&u_busy, 1); snprintf(u_text, sizeof u_text, u_new[0] ? "LOADING" : "CHECKING"); SDL_Thread *t = SDL_CreateThread(u_work, "update", u_new[0] ? u_new : 0); if (t) SDL_DetachThread(t); else SDL_AtomicSet(&u_busy, 0);
+}
+#endif
+
 /* ---------------------------------------------------------------- what is on the screen besides the squares */
 static char said[64]; static float said_t; static void say(const char *s) { snprintf(said, sizeof said, "%s", s); said_t = 2.6f; }
 #define TESTS (2 + 2 * LOOKS)
@@ -205,8 +229,8 @@ static void words(void)
             static const char *const l[] = { "LIVING GRID " VERSION, "", "AMBIENT MUSIC THAT MAKES ITSELF,", "AND SQUARES THAT LIVE AND DIE", "TO IT. LEAVE IT RUNNING.", "", "BY ZNIDZ. FREE SOFTWARE, GPL 3", "GITHUB.COM/ZNIDZ/LIVING-GRID", "", "THANKS TO JOHN CONWAY FOR THE", "GAME OF LIFE, AND TO REPLICANTX0X,", "SDL AND TERMINUS FONT" };
             for (int i = 0; i < 12; i++) text(box.x + 6, box.y + i * cl(box.rh, 0, 26), m, l[i]); }
         else {
-            for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; if (i == row) continue; text(x + 6, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_ABOUT ? "VERSION " VERSION : ""); }
-            osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m + k * .7f, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_ABOUT ? "VERSION " VERSION : ""); } ink(.02f, .05f, .45f, 1); } }
+            for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; if (i == row) continue; text(x + 6, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_UPDATE ? "UPDATE" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_UPDATE ? u_text : i == M_ABOUT ? "VERSION " VERSION : ""); }
+            osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_UPDATE ? "UPDATE" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m + k * .7f, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_UPDATE ? u_text : i == M_ABOUT ? "VERSION " VERSION : ""); } ink(.02f, .05f, .45f, 1); } }
         const char *f = about ? touch_ui ? "TAP TO GO BACK" : tv ? "BACK: MENU" : "B: MENU" : touch_ui ? "TAP TO CHANGE, OUTSIDE TO CLOSE" : tv ? "< > CHANGE  OK CHOOSE  BACK CLOSE" : "< > CHANGE   A OK   SELECT CLOSE"; text(box.x + 6, box.y + box.h + 10, m, f); osd(1); }
     else {
         if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.01f, .03f, .25f, .42f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 5, VH - 58, 1.25f, n_bar[i]); osd(a); }
@@ -244,7 +268,7 @@ static void draw(float d)
 
 /* ---------------------------------------------------------------- buttons */
 enum { B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_X, B_Y, B_L1, B_R1, B_L2, B_R2, B_SEL, B_START, B_N };
-static int quit, held[B_N], sel_used; static float idle, away; static SDL_GameController *gc; static SDL_Joystick *js; static int root = 9;
+static int held[B_N], sel_used; static float idle, away; static SDL_GameController *gc; static SDL_Joystick *js; static int root = 9;
 static void mood(int m) { O[O_MOOD].v = m; lock(1); PJ.g[G_AMOOD] = m; lock(0); }
 static void piece(void) { static const int up[5] = { 2, 3, 5, 7, 8 }; root = (root + up[ri(5)]) % 12; lock(1); PJ.g[G_ROOT] = root; amb_new(rand()); lock(0); }
 static void log_line(const char *what)                          /* one line about the last few seconds */
@@ -273,7 +297,7 @@ static void press(int b)
     if (menu) {
         if (b == B_UP) row = (row + M_COUNT - 1) % M_COUNT; if (b == B_DOWN) row = (row + 1) % M_COUNT; if (b == B_B) { menu = 0; opts(1); }
         if ((b == B_LEFT || b == B_RIGHT || b == B_A) && row < O_COUNT) change(row, b == B_LEFT ? -1 : 1);
-        if (b == B_A && row == M_TEST) { menu = 0; opts(1); test_step(); } if (b == B_A && row == M_ABOUT) about = 1; if (b == B_A && row == M_QUIT) quit = 1; return; }
+        if (b == B_A && row == M_TEST) { menu = 0; opts(1); test_step(); } if (b == B_A && row == M_UPDATE) update(1); if (b == B_A && row == M_ABOUT) about = 1; if (b == B_A && row == M_QUIT) quit = 1; return; }
     switch (b) {
         case B_UP: cury = (cury + 1) % H; curt = 3; break; case B_DOWN: cury = (cury + H - 1) % H; curt = 3; break; case B_LEFT: curx = (curx + W - 1) % W; curt = 3; break; case B_RIGHT: curx = (curx + 1) % W; curt = 3; break;
         case B_A: lock(1); sing(curx, cury, 95); lock(0); hit(curx, cury, colour(), 3); curt = 3; break;
@@ -339,6 +363,7 @@ static void step(float d)
     if (!on) { printf("sleep timer: goodnight\n"); quit = 1; }
     if (strcmp(ch, was)) { strcpy(was, ch); static const int pc[7] = { 9, 11, 0, 2, 4, 5, 7 }; int k = 0; for (const char *q = ch; *q && k < 4; q++) if (*q >= 'A' && *q <= 'G') chd[k++] = (pc[*q - 'A'] + (q[1] == '#')) / 12.f; }
     static int waspos; if (pos != waspos) { waspos = pos; if (!paused && !frozen) tock(); }
+    { static float ut; if ((ut -= d) < 0 && menu) ut = .2f, update(0); }
     said_t -= d; curt -= d; if (!fg[0].on) bar_t -= d; menu_in += ((menu ? 1 : 0) - menu_in) * cl(d * 8, 0, 1); if (paused) return;
     for (int i = 0; i < n; i++) { const float c = colour(); if (e[i].t == T_SYN2) hit(cl((e[i].note - 48) / 40.f, 0, .999f) * W, ri(H), c, 2); else if (e[i].t == T_SYN1) { bass = 1; const int x = ri(W), y = ri(H); for (int k = 0; k < 4; k++) hit(x + k % 2, y + k / 2, c, 0); if (now_[K_RIP] > .5f) rip[nrip++ & 3] = (struct Rip) { x + .5f, y + .5f, .01f }; } else for (int k = 0; k < 3; k++) hit(ri(W), ri(H), c + .15f, 0); }
     look_step(now_, O[O_MOOD].v, warm_ ? cl(d * .9f, 0, 1) : 1); warm_ = 1; const float dd = d * (1 + R[0] * .7f); static float life; T += dd; bass *= expf(-d / 2.2f); bt += (btto - bt) * cl(d * 22, 0, 1); btto *= expf(-d * 4.5f); for (int i = 0; i < 8; i++) ring[i][2] += dd * 2.1f, ring[i][3] *= expf(-dd * .42f); lit += ((.95f + L[0] * (L[0] < 0 ? .65f : .35f)) - lit) * cl(d * 5, 0, 1); hue += (mood_look[O[O_MOOD].v][K_HUE] + (root - 9) * .06f + chd[0] * .25f + (float)fmod(T * .004, 1000) - hue) * cl(d * .6f, 0, 1);
@@ -371,5 +396,5 @@ int main(int argc, char **argv)
         if (test >= 0) { if ((test_t += real) > 5) test_step(); }
         else { slow_for = real > .022 ? slow_for + real : slow_for > 0 ? slow_for - real * .5f : 0; if (warm > 120 && slow_for > 4 && quality < 2) { log_line("too slow"); quality++; slow_for = 0; targets(); lookq[O[O_LOOK].v] = quality + 1; } if (since > (warm < 4000 ? 10 : 120)) { since = 0; log_line("running"); } }      /* often at first, then every two minutes, so the card is not kept busy */
     }
-    if (!shot) opts(1); log_line("at the end"); volto = 0; if (adev && !shot) SDL_Delay(350); if (adev) SDL_CloseAudioDevice(adev); SDL_Quit(); return 0;
+    if (!shot) opts(1); log_line("at the end"); volto = 0; if (adev && !shot) SDL_Delay(350); if (adev) SDL_CloseAudioDevice(adev); SDL_Quit(); if (u_again) { fflush(stdout); execl("./livinggrid", "./livinggrid", (char *)0); } return 0;
 }

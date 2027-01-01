@@ -10,5 +10,5 @@ mkdir -p $T/SDL2 $T/inc; ln -s "$(sdl2-config --prefix)/include/SDL2" $T/inc/SDL
 $CC -shared -Wl,-soname,libSDL2-2.0.so.0 -o $T/libSDL2.so $T/s.c
 F="-O3 -ffast-math -fno-sanitize=all -s -D_GNU_SOURCE -I$T -I$T/inc -I$T/inc/SDL2 -DSDL_DISABLE_IMMINTRIN_H -Wno-everything"
 $CC $F -Deng_voice=grid_voice -c $E/evolve.c -o $T/evolve.o; $CC $F -o $T/livinggrid $SRC $T/evolve.o -L$T -lSDL2 -lm
-D=$T/zip/livinggrid; mkdir -p $D; cp $T/livinggrid $D/; cp pack/LICENSE pack/OFL.txt pack/CREDITS.md pack/README.txt $D/; cp $E/x0x/LICENSE $D/LICENSE-ReplicantX0X.txt; cp "pack/Living Grid.sh" $T/zip/; chmod +x "$T/zip/Living Grid.sh" $D/livinggrid
+D=$T/zip/livinggrid; mkdir -p $D; cp $T/livinggrid $D/; cp pack/LICENSE pack/OFL.txt pack/CREDITS.md pack/README.txt pack/update.sh $D/; cp $E/x0x/LICENSE $D/LICENSE-ReplicantX0X.txt; cp "pack/Living Grid.sh" $T/zip/; chmod +x "$T/zip/Living Grid.sh" $D/livinggrid $D/update.sh
 (cd $T/zip && python3 -I -c "import shutil;shutil.make_archive('../out','zip','.')"); cp $T/out.zip Living-Grid-R36S.zip; file $T/livinggrid; ls -la Living-Grid-R36S.zip; rm -rf $T

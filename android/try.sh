@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tries the app in the emulator that is running: starts it, touches it (or, on a television, presses the remote), turns the screen, leaves and
 # comes back. Pictures go to shots/. Fails if the app is not running at the end.   android/try.sh phone|tv
-K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone shots/remote-bad
+K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone shots/remote-bad shots/update-bad
 snap() { adb exec-out screencap -p > "shots/$K-$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent $k; sleep .6; done; }
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system accelerometer_rotation 0
@@ -26,7 +26,17 @@ fi
 key HOME; sleep 3; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; snap 6
 lk() { adb shell "input tap $((W/2)) $((H/3)); sleep 1; input tap $((W/2)) $((H*95/100))"; sleep 2; }      # the buttons hide after 5 seconds: a touch brings them back, then LOOK
 if [ "$K" = phone ]; then for l in 02 03 04 05 06 07 08 09 10 11; do lk; snap look$l; done; lk; adb shell run-as $P grep -q MANDALA files/log.txt || { sleep 12; adb shell run-as $P grep -q MANDALA files/log.txt; } || echo "phone: LOOK DID NOT GET ROUND"; fi
-echo "--- its own log"; adb shell run-as $P cat files/log.txt; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
+echo "--- its own log"; LOG=$(adb shell run-as $P cat files/log.txt); echo "$LOG"
+# UPDATE in the menu: first a version signed by somebody else, which must be refused, then a good one, which must replace the app
+python3 -I android/test/releases.py & SV=$!; adb reverse tcp:8099 tcp:8099; adb shell run-as $P sh -c "'echo http://127.0.0.1:8099/releases > files/update-from'"; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop $P; sleep 2; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 8
+said() { for t in $(seq ${2:-20}); do adb logcat -d -s LivingGrid | grep -q "update: $1" && return 0; sleep 1; done; echo "never said: $1"; return 1; }
+cp build/foreign.apk build/next.apk; key BACK DPAD_UP DPAD_UP DPAD_UP DPAD_CENTER; said "GET 9.9"; key DPAD_CENTER; said "UNINSTALL FIRST" 40; sleep 2; snap u1
+cp build/good.apk build/next.apk; key DPAD_CENTER; said "INSTALLING" 40; U=""
+for t in 1 2 3 4 5 6 7 8; do sleep 3; adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | python3 -c 'import re,sys
+for n in re.findall(r"<node [^>]*>",sys.stdin.read()):
+    if re.search(r"text=\"(update|install)\"",n,re.I) and "clickable=\"true\"" in n: a=[int(x) for x in re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n).groups()]; print((a[0]+a[2])//2,(a[1]+a[3])//2); break'); [ -n "$XY" ] && { snap u2; adb shell input tap $XY; echo "pressed the system's own button at $XY"; }
+  adb shell dumpsys package $P | grep -q "versionName=9.9" && { U=1; break; }; done; sleep 3; snap u3; kill $SV; adb logcat -d -s LivingGrid | grep -vE "LOADING" | cut -c34-; [ -n "$U" ] && echo "$K: updated itself to 9.9" || { echo "$K: DID NOT UPDATE"; touch shots/update-bad; }
+adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log
 import glob,base64,io,sys
@@ -42,3 +52,4 @@ P
 [ "$(adb get-state 2> /dev/null)" = device ] || { echo "$K: the emulator itself is gone"; touch shots/gone; exit 1; }
 adb shell pidof $P > /dev/null && echo "$K: still running" || { echo "$K: NOT RUNNING"; exit 1; }
 [ ! -e shots/remote-bad ] || { echo "$K: BACK ON A REMOTE DOES NOT OPEN AND SHUT THE MENU"; exit 1; }
+[ ! -e shots/update-bad ] || exit 1

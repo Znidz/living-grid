@@ -32,6 +32,9 @@ public class GridActivity extends SDLActivity {
         return true;
     }
 
+    /* Called by the C side: what the menu should show beside UPDATE, after doing it if it was pressed. */
+    public String update(boolean pressed) { if (pressed) Update.press(this); return Update.says(); }
+
     /* SDL would turn the screen as its window likes; we leave that to the person holding it. */
     @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { }
 

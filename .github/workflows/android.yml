@@ -21,7 +21,10 @@ jobs:
           - { kind: tv, api: 34, target: android-tv, arch: x86, abi: x86, profile: tv_1080p }
     steps:
       - uses: actions/checkout@v4
-      - run: DEBUG=1 ABIS="${{ matrix.abi }}" bash android/build.sh
+      - run: |
+          export DEBUG=1 ABIS="${{ matrix.abi }}"; bash android/build.sh
+          # a newer one with the same key, and one with another key, to try UPDATE in the menu with
+          export APP_VERSION=9.9 VERSION_CODE=99; APK=$PWD/build/good.apk bash android/build.sh > /dev/null; mv build/android/throwaway.keystore build/first.keystore; APK=$PWD/build/foreign.apk bash android/build.sh > /dev/null
       - name: Let the emulator use the hardware
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
