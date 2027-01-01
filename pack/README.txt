@@ -1,4 +1,4 @@
-LIVING GRID (working title) 0.8 for the R36S
+LIVING GRID (working title) 0.9 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 
@@ -21,7 +21,7 @@ L1, R1           the look: Tiles, Ripples, Plasma, Starfield, Mosaic,
 L2, R2           the music lights the squares, or the squares play the notes
 START            pause
 SELECT           menu: every effect, the heartbeat,
-                 the grid size, the sleep timer, the speed test
+                 the grid size, the sleep timer, the clock, the speed test
 SELECT + START   quit
 
 SPEED TEST

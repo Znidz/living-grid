@@ -18,7 +18,7 @@
 #include "font_data.h"
 #include "shaders.h"
 #include "moods.h"
-#define VERSION "0.8"
+#define VERSION "0.9"
 #include <unistd.h>
 #ifdef __ANDROID__
 #define ANDROID_ 1
@@ -30,12 +30,12 @@ static float rf(void) { return rand() / (RAND_MAX + 1.f); }
 static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
-enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_UPDATE = O_COUNT + !ANDROID_, M_ABOUT, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
-static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC", "SQUARES" }, *const n_grid[] = { "64 SQUARES", "FILL SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MIN", "30 MIN", "60 MIN" };
+enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_CLOCK, O_COUNT, M_UPDATE = O_COUNT + !ANDROID_, M_ABOUT, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
+static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC", "SQUARES" }, *const n_grid[] = { "64 SQUARES", "FILL SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MIN", "30 MIN", "60 MIN" }, *const n_clock[] = { "OFF", "TIME", "WITH DATE" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
     { "look", "LOOK", look_name, LOOKS, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 1 },
     { "bloom", "BLOOM", n_amt, 4, 3 }, { "trails", "TRAILS", n_amt, 4, 3 }, { "rainbow", "RAINBOW", n_amt, 4, 3 }, { "scanlines", "SCANLINES", n_amt, 4, 2 }, { "tube", "CRT TUBE", n_amt, 4, 1 }, { "noise", "NOISE", n_amt, 4, 1 }, { "heartbeat", "HEARTBEAT", n_amt, 4, 1 },
-    { "wander", "CHANGE BY ITSELF", n_on, 2, 1 }, { "sleep", "SLEEP TIMER", n_sleep, 4, 0 } };
+    { "wander", "CHANGE BY ITSELF", n_on, 2, 1 }, { "sleep", "SLEEP TIMER", n_sleep, 4, 0 }, { "clock", "CLOCK", n_clock, 3, 0 } };
 static float amt(int o) { static const float a[4] = { 0, .4f, .75f, 1.1f }; return a[O[o].v]; }
 static int first = 1;                                           /* the first start: nobody has been told yet where the settings are */
 static void opts(int save)
@@ -221,7 +221,7 @@ static int menu_at(float x, float y) { menu_box(); const int c = floorf((x - box
 static float bar_x(int i) { return VW / 2 - 212 + i * 86; }
 static void words(void)
 {
-    if (!menu && said_t <= 0 && test < 0 && bar_t <= 0) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    const int ck = O[O_CLOCK].v && !menu && test < 0; if (!menu && said_t <= 0 && test < 0 && bar_t <= 0 && !ck) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if (menu) {
         menu_box(); const float m = box.m, big = m * 1.6f; rect(0, 0, VW, VH, -1, -1, 0, 0); ink(.01f, .03f, .38f, .50f * menu_in);      /* the blue of a video recorder's menu, with the squares still showing through */
         const unsigned sec = SDL_GetTicks() / 1000; char b[48]; snprintf(b, sizeof b, "SP %u:%02u:%02u", sec / 3600, sec / 60 % 60, sec % 60); const float hy = box.y - 16 * big - 8; text(box.x + 6, hy, big, about ? "> ABOUT" : "> MENU"); text(box.x + box.w - 6 - strlen(b) * 8 * m, hy + 16 * (big - m) / 2, m, b);
@@ -233,6 +233,9 @@ static void words(void)
             osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_UPDATE ? "UPDATE" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m + k * .7f, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_UPDATE ? u_text : i == M_ABOUT ? "VERSION " VERSION : ""); } ink(.02f, .05f, .45f, 1); } }
         const char *f = about ? touch_ui ? "TAP TO GO BACK" : tv ? "BACK: MENU" : "B: MENU" : touch_ui ? "TAP TO CHANGE, OUTSIDE TO CLOSE" : tv ? "< > CHANGE  OK CHOOSE  BACK CLOSE" : "< > CHANGE   A OK   SELECT CLOSE"; text(box.x + 6, box.y + box.h + 10, m, f); osd(1); }
     else {
+        if (ck) {                                             /* the clock: bottom left, as a camcorder stamps it. Above the buttons on a phone, and a little to one side every minute, so that it never burns into a screen */
+            const time_t now = time(0); const struct tm *t = localtime(&now); char b[24]; const float m = touch_ui ? 1.6f : sh > 480 ? 1.75f : 2; const int k = now / 60 % 8; const float x = VW * .055f + 6 + (k < 4 ? k : 8 - k) * 3, y = VH - (touch_ui ? 92 : VH * .055f + 4) - 16 * m - (now / 480 % 4) * 2;
+            if (t) { strftime(b, sizeof b, "%H:%M", t); text(x, y, m, b); if (O[O_CLOCK].v == 2) { strftime(b, sizeof b, "%d %b %Y", t); for (char *c = b; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32; text(x, y - 18 * m, m, b + (*b == '0')); } osd(.85f); static int told; if (!told++) { strftime(b, sizeof b, "%H:%M", t); printf("clock %s\n", b); } } }
         if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.01f, .03f, .25f, .42f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 5, VH - 58, 1.25f, n_bar[i]); osd(a); }
         if (said_t > 0 || test >= 0) { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF %d", test + 1, TESTS); text(VW * .055f + 6, VH * .055f + (touch_ui && VH > VW ? 20 : 4), touch_ui ? 1.6f : sh > 480 ? 1.75f : 2, test >= 0 ? b : said); osd(test >= 0 ? 1 : cl(said_t * 2, 0, 1)); } }      /* top left, where a camcorder says what it is doing */
     gDisable(GL_BLEND);

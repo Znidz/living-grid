@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tries the app in the emulator that is running: starts it, touches it (or, on a television, presses the remote), turns the screen, leaves and
 # comes back. Pictures go to shots/. Fails if the app is not running at the end.   android/try.sh phone|tv
-K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone shots/remote-bad shots/update-bad
+K=$1; P=com.znidz.livinggrid; ADB=$(command -v adb); adb() { timeout -k 5 ${T:-60} "$ADB" "$@"; }; mkdir -p shots; rm -f shots/gone shots/remote-bad shots/update-bad shots/clock-bad
 snap() { adb exec-out screencap -p > "shots/$K-$1.png"; }
 key() { for k in "$@"; do adb shell input keyevent $k; sleep .6; done; }
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system accelerometer_rotation 0
@@ -36,6 +36,9 @@ for t in 1 2 3 4 5 6 7 8; do sleep 3; adb shell uiautomator dump /sdcard/u.xml >
 for n in re.findall(r"<node [^>]*>",sys.stdin.read()):
     if re.search(r"text=\"(update|install)\"",n,re.I) and "clickable=\"true\"" in n: a=[int(x) for x in re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n).groups()]; print((a[0]+a[2])//2,(a[1]+a[3])//2); break'); [ -n "$XY" ] && { snap u2; adb shell input tap $XY; echo "pressed the system's own button at $XY"; }
   adb shell dumpsys package $P | grep -q "versionName=9.9" && { U=1; break; }; done; sleep 3; snap u3; kill $SV; adb logcat -d -s LivingGrid | grep -vE "LOADING" | cut -c34-; [ -n "$U" ] && echo "$K: updated itself to 9.9" || { echo "$K: DID NOT UPDATE"; touch shots/update-bad; }
+# the clock must follow the device's own time zone
+adb shell cmd alarm set-timezone Asia/Tokyo > /dev/null; adb shell am force-stop $P; adb shell run-as $P sed -i "'s/^clock .*/clock 2/'" files/settings.txt; A=$(adb shell date +%H:%M); adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 9; B=$(adb shell date +%H:%M); snap v
+C=$(adb shell run-as $P grep -m1 ^clock files/log.txt | tr -dc 0-9:); echo "clock: the app says $C, the device $A to $B, $(adb shell date +%Z)"; [ -n "$C" ] && { [ "$C" = "$A" ] || [ "$C" = "$B" ]; } || { echo "$K: WRONG CLOCK"; touch shots/clock-bad; }
 adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log
@@ -53,3 +56,4 @@ P
 adb shell pidof $P > /dev/null && echo "$K: still running" || { echo "$K: NOT RUNNING"; exit 1; }
 [ ! -e shots/remote-bad ] || { echo "$K: BACK ON A REMOTE DOES NOT OPEN AND SHUT THE MENU"; exit 1; }
 [ ! -e shots/update-bad ] || exit 1
+[ ! -e shots/clock-bad ] || exit 1
