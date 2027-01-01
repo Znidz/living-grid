@@ -2,6 +2,8 @@ Ambient music that writes itself, with a grid of squares that live and die to it
 
 **New in 0.9:** an optional clock. Turn on **CLOCK** in the menu for the time, or the time and date, small, in the bottom right corner. It is off until you choose it.
 
+The web version also has a **kiosk mode** for a touchscreen that anybody may use: full screen, kept awake, no buttons. Hold the top left corner for 3 seconds to leave.
+
 **New in 0.8:** the app can update itself.
 - Choose **UPDATE** in the menu to look for a newer version, and choose it again to get it. Android asks before it installs, and the first time it also asks you to allow installs from Living Grid. The R36S needs Wi-Fi, and starts again by itself.
 - Your settings stay. Nothing goes over the internet until you choose UPDATE.
