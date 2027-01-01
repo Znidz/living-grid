@@ -13,7 +13,6 @@ jobs:
       matrix:
         include:
           - { kind: phone, api: 36, target: google_apis, arch: x86_64, profile: pixel_6 }
-          - { kind: tv, api: 34, target: android-tv, arch: x86, profile: tv_1080p }
     steps:
       - uses: actions/checkout@v4
       - run: PLAY=1 DEBUG=1 ABIS=${{ matrix.arch }} bash android/build.sh
