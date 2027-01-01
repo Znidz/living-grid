@@ -4,7 +4,7 @@
 
 Ambient music that writes itself, with a grid of 64 squares that live and die to it, a bit like Conway's Game of Life. Leave it running, or bend the sound and picture with the sticks and buttons. For Android phones, tablets and TVs, and for the R36S handheld (Knulli).
 
-**State:** version 0.7, an early test. It has been tried on a PC, on an emulated phone and TV, and on an emulated ARM processor, but not yet on a real phone, TV or R36S.
+**State:** version 0.8, an early test. It has been tried on a PC, on an emulated phone and TV, and on an emulated ARM processor, but not yet on a real phone, TV or R36S.
 
 **Download:** the [Releases page](https://github.com/Znidz/living-grid/releases) has the Android app and the R36S zip.
 
@@ -24,7 +24,7 @@ Download `Living-Grid-Android.apk` on the device and open it. Android asks once 
 | Speed and space | Drag two fingers | Right stick of a game controller |
 | Menu | Touch, then MENU | Back |
 
-To leave, use Home, or QUIT in the menu.
+To leave, use Home, or QUIT in the menu. UPDATE in the menu looks for a newer version on GitHub when you choose it, and choosing it again installs it. The app uses the internet for nothing else.
 
 ## Install on the R36S
 

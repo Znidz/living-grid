@@ -1,5 +1,10 @@
 Ambient music that writes itself, with a grid of squares that live and die to it. Leave it running, or bend the sound and picture with your fingers, a remote, or sticks and buttons.
 
+**New in 0.8:** the app can update itself.
+- Choose **UPDATE** in the menu to look for a newer version, and choose it again to get it. Android asks before it installs, and the first time it also asks you to allow installs from Living Grid. The R36S needs Wi-Fi, and starts again by itself.
+- Your settings stay. Nothing goes over the internet until you choose UPDATE.
+- On Android, remove the version you have once more before installing this one. From 0.8 on, every version is signed with the same key and installs over the last.
+
 **New in 0.7:**
 - **Faster:** every look is drawn at a low resolution and stretched, like an old television. Glass gains the most.
 - **More bass:** a slow, soft bass follows the chords in every mood.
@@ -17,7 +22,7 @@ Ambient music that writes itself, with a grid of squares that live and die to it
 There is also a web version, with nothing to install: https://znidz.github.io/living-grid/
 
 **Android phones, tablets and TVs:** `Living-Grid-Android.apk`, for Android 7 or later
-- Download it on the device and open it. Android asks once to allow installs from your browser. If you have an earlier version, remove it first.
+- Download it on the device and open it. Android asks once to allow installs from your browser. If you have 0.7 or earlier, remove it first. Later versions update from the menu.
 - The grid fits itself to the screen: upright phone, sideways phone, tablet or big TV.
 - Phone: touch a square to play it. Drag one finger to change tone and activity, or two fingers to change speed and space. Buttons for the menu, mood, look, new piece and freeze appear when you touch.
 - TV: arrows and OK play a square, and Back opens the menu. Game controllers work too.
