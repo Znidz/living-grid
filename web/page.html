@@ -54,7 +54,7 @@ O.look=Math.random()*NAMES.length|0;O.mood=Math.random()*MOODS.length|0;/* every
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...O,sleep:0}))}catch{}};
 let sayT,barT,quietT=0,away=0,started=false,sleepAt=0,rough=1;
 const body=document.body,open=()=>!$('menu').hidden;
-const say=s=>{$('say').firstChild.textContent=s;$('say').classList.remove('off');clearTimeout(sayT);sayT=setTimeout(()=>$('say').classList.add('off'),2400)};
+const say=(s,ms=2400)=>{$('say').firstChild.textContent=s;$('say').classList.remove('off');clearTimeout(sayT);sayT=setTimeout(()=>$('say').classList.add('off'),ms)};
 const wake=()=>{quietT=away=0;body.classList.remove('idle');if(!started||open())return;$('bar').classList.remove('off');clearTimeout(barT);barT=setTimeout(()=>{if($('bar').contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return wake();$('bar').classList.add('off');body.classList.add('idle')},5000)};
 // the picture is drawn at a whole fraction of the screen's own dots, so the scanlines stay even
 function size(){const d=devicePixelRatio||1,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);if(w<2||h<2)return;const k=Math.max(1,Math.round(Math.min(w,h)/640))*rough,x=Math.ceil(w/k),y=Math.ceil(h/k);if(x===cv.width&&y===cv.height)return;const a=W,b=H,t=cv.width/cv.height;cv.width=x;cv.height=y;targets();if(Math.abs(t-x/y)>.02)grid()}
@@ -79,7 +79,8 @@ pick('o-fill',['64','Fill screen'],v=>{O.fill=v;full=!!v;grid();paint();save()})
 $('close').onclick=()=>menu(false);
 $('start').onclick=()=>{if(started)return;started=true;$('start').hidden=true;
  try{ac=new(window.AudioContext||webkitAudioContext)({sampleRate:SR});out=ac.createGain();out.gain.value=0;out.gain.linearRampToValueAtTime(.9,ac.currentTime+2);out.connect(ac.destination);made=0;q=[];acT=ac.currentTime+.1;ac.resume()}catch{ac=null}
- if(paused){paused=false;if(!ac)t0=performance.now()/1000-made/SR}lock(1);pump();wake();say(NAMES[style]+', '+MOODS[mood])};
+ if(paused){paused=false;if(!ac)t0=performance.now()/1000-made/SR}lock(1);pump();wake();
+ let told=0;try{told=localStorage.getItem(KEY+'-told');localStorage.setItem(KEY+'-told','1')}catch{}told?say(NAMES[style]+', '+MOODS[mood]):say(matchMedia('(pointer:coarse)').matches?'To change settings: tap the screen, then Menu':'To change settings: click, then Menu, or press Esc',8000)};
 // a tap plays the square under it. Drag one finger: tone and activity. Two: speed and echo
 const play=(x,y)=>{E.play(52+Math.round(x*28/W)+(y>=H/2?12:0),90);hitCell(x,y,(cht[ni++%4]-.4)*.5,3)};
 const tap=(px,py)=>{const s=fxs[4]*.9,dx=px/innerWidth-.5,dy=.5-py/innerHeight,b=s>0?(1+(dx*dx+dy*dy)*.22*s)*1.02:1,a=cv.width/cv.height,c=Math.min(a/W,1/H)*(full?1:.97),x=Math.floor(dx*b*a/c+W/2),y=Math.floor(dy*b/c+H/2);if(x>=0&&y>=0&&x<W&&y<H){CUR[0]=x;CUR[1]=y;CUR[2]=0;play(x,y)}};

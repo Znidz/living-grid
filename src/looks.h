@@ -52,10 +52,10 @@ void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g);vec3 c
  vec3 c=pal(h+.52)*(.035+.02*sin(g.x*.7+t*.2)*sin(g.y*.6-t*.17))+ink*F*.16;c=mix(c,ink*(.34+.42*rg*smoothstep(.4,1.,F)+.30*F),m);c+=ink*rim*m*.55;c*=1.-.55*smoothstep(.05,.0,abs(F-.36));c+=(ink*.5+.2)*bub*.55+vec3(hi2*.19)*m; \
  c*=1.-.62*gl;c+=(pal(h+.1)*.5+.25)*edge*(.19+.30*min(F,1.))+ink*edge*.35*m+vec3(.30)*edge*smoothstep(.1,.5,(fract(g).y-fract(g).x)*.5+.1)*(.15+.5*min(F,1.));c*=.25+.75*in1;gl_FragColor=vec4((c+CU(g)*.7)*lit,1.);})
 /* GLASS: translucent tiles of coloured glass over a slow light. Living tiles swell until they overlap, and where they do the light goes through both */
-#define GLASS GL(float lamp(vec2 g){float a=sin(g.x*.55+t*.21+1.3*sin(g.y*.40-t*.13)),b=sin(g.y*.62-t*.17+1.1*sin(g.x*.47+t*.11));return .30+.22*(a+b)*.5+.42*pow(.5+.5*sin(g.x*.8+g.y*.8-t*.30+a),6.);} \
+#define GLASS GL(float lamp(vec2 g){float a=sin(g.x*.55+t*.21+1.3*sin(g.y*.40-t*.13)),b=sin(g.y*.62-t*.17+1.1*sin(g.x*.47+t*.11)),s=.5+.5*sin(g.x*.8+g.y*.8-t*.30+a);s*=s*s;return .30+.22*(a+b)*.5+.42*s*s;} \
 void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,b=floor(g-.5);vec3 T=vec3(1.),gl=vec3(0.),sp=vec3(0.);float A=0.,B=0.;vec2 rf=vec2(0.); \
  for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 o=b+vec2(float(x),float(y));if(o.x>=0.&&o.y>=0.&&o.x<dim.x&&o.y<dim.y){vec4 k=texture2D(cells,(o+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,sz=.40+.13*e; \
-  vec2 f=g-o-.5;float w=(hash(o)-.5)*.16*e,cs=cos(w),sn=sin(w);f=mat2(cs,-sn,sn,cs)*f;vec2 r=abs(f)-(sz-.09);float d=length(max(r,0.))+min(max(r.x,r.y),0.)-.09,m=smoothstep(.012,-.012,d),bv=smoothstep(-.085,-.01,d)*m; \
+  vec2 f=g-o-.5;float w=(hash(o)-.5)*.16*e,cs=1.-.5*w*w,sn=w;f=mat2(cs,-sn,sn,cs)*f;vec2 r=abs(f)-(sz-.09);float d=length(max(r,0.))+min(max(r.x,r.y),0.)-.09,m=smoothstep(.012,-.012,d),bv=smoothstep(-.085,-.01,d)*m; \
   vec2 n=r.x>r.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y));if(min(r.x,r.y)>0.)n=normalize(r)*sign(f);rf+=n*bv*.55+m*e*.07*vec2(sin(g.y*9.+k.a*40.),cos(g.x*8.+k.a*30.)); \
   vec3 tn=q*(.30+.75*q)+.03;T*=mix(vec3(1.),mix(tn,vec3(dot(tn,vec3(.4))+.1),.30*(1.-e)),m*(.50+.46*e));A=max(A,m*(.13+.87*e));B+=m*e*(.26+.34*smoothstep(.62,.0,length(f-vec2(-.10,.12))))+m*k.b*.27; \
   float lt=dot(n,vec2(-.55,.83));sp+=m*bv*(max(lt,0.)*(vec3(.55)+q*.35)*(.22+.78*e)-max(-lt,0.)*.10*q)+m*smoothstep(.016,.0,abs(d+.012))*(q*.5+.25)*(.16+.50*e); \
