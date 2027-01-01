@@ -11,6 +11,7 @@ for t in 1 2 3; do T=40 adb shell am start -W -n $P/.GridActivity 2>&1 | grep -E
 sleep 12; adb shell dumpsys window | grep -m1 mCurrentFocus | grep $P || { echo "something else is in front: starting it again"; adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 10; }; snap 1; SZ=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SZ%x*}; H=${SZ#*x}; echo "screen $W x $H"
 if [ "$K" = tv ]; then
   key DPAD_LEFT DPAD_UP DPAD_CENTER; snap 2; key BACK; sleep 1; snap 3; for l in 2 3 4 5 6 7 8 9 10 11; do key DPAD_CENTER; sleep 3; snap look$l; done; key DPAD_DOWN DPAD_CENTER; sleep 1; snap 4; key BACK; sleep 4; snap 5
+  key BACK DPAD_UP DPAD_UP DPAD_UP DPAD_CENTER; sleep 1; snap 8; key BACK; sleep 1; snap 9; key BACK      # the last line but one is ABOUT; Back leads to the menu, and Back again out of it
   # a remote as Android sees a real one (arrows, OK and Back on one device), because "input keyevent" comes from no device at all and SDL treats the two differently
   log() { adb shell run-as $P cat files/log.txt | grep -cE "$1"; }; M=$(log '^menu'); F=$(log '^freeze')
   r() { printf '{"id":1,"command":"inject","events":[1,%d,1,0,0,0]}{"id":1,"command":"delay","duration":150}{"id":1,"command":"inject","events":[1,%d,0,0,0,0]}{"id":1,"command":"delay","duration":2500}' $1 $1; }

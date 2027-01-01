@@ -4,7 +4,8 @@ Ambient music that writes itself, with a grid of squares that live and die to it
 - **Faster:** every look is drawn at a low resolution and stretched, like an old television. Glass gains the most.
 - **More bass:** a slow, soft bass follows the chords in every mood.
 - **A new start:** each start picks a look and a mood at random. Glow, trails and rainbow are higher, and the curved tube, noise and heartbeat are lower. Everything can still be changed in the menu.
-- The first start tells you where the settings are.
+- **Camcorder text:** the menu and messages look like the lettering on an old video tape.
+- **About**, with the version number, is in the menu. The first start tells you where the settings are.
 
 **New in 0.6.1:** on a TV, the Back button on the remote now opens the menu. On some remotes, such as the Chromecast's, it froze the picture instead.
 

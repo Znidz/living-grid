@@ -54,5 +54,5 @@ static const char *FS_MIX = HEAD "uniform sampler2D cur,trail,glow,sky; uniform 
 "#ifdef NOISE\n vec2 z=floor(gl_FragCoord.xy*.5/px.x);float y=dot(c,vec3(.33));c+=(hash(z+vec2(tk*1.7,tk*3.1))-.42)*(.07+.22*y)*noise;c=mix(c,floor(c*7.+hash(z*1.3+7.))/7.,.5*noise);c*=1.-.10*noise*smoothstep(.25,.0,abs(fract(v.y+t*.06)-.5));\n#endif\n"
 " gl_FragColor=vec4(c,1.);}";
 static const char *FS_COPY = HEAD "uniform sampler2D cur; void main(){gl_FragColor=texture2D(cur,v);}";
-static const char *VS_TXT = "attribute vec4 p; varying vec2 v; void main(){ v=p.zw; gl_Position=vec4(p.x*2.0-1.0,1.0-p.y*2.0,0.0,1.0); }";
-static const char *FS_TXT = "precision mediump float; varying vec2 v; uniform sampler2D cur; uniform vec4 col; void main(){ float a=v.x<0.0?1.0:smoothstep(.25,.75,texture2D(cur,v).r); gl_FragColor=vec4(col.rgb,col.a*a); }";
+static const char *VS_TXT = "attribute vec4 p; uniform vec2 off; varying vec2 v; void main(){ v=p.zw; vec2 q=p.xy+off; gl_Position=vec4(q.x*2.0-1.0,1.0-q.y*2.0,0.0,1.0); }";
+static const char *FS_TXT = "precision mediump float; varying vec2 v; uniform sampler2D cur; uniform vec4 col; void main(){ float a=v.x<0.0?1.0:smoothstep(.25,.75,texture2D(cur,v).r)*(.86+.14*cos(v.y*50.27)); gl_FragColor=vec4(col.rgb,col.a*a); }";

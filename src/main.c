@@ -30,8 +30,8 @@ static float rf(void) { return rand() / (RAND_MAX + 1.f); }
 static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
-enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_QUIT = O_COUNT + !ANDROID_, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
-static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC LIGHTS THE SQUARES", "SQUARES PLAY THE NOTES" }, *const n_grid[] = { "64 SQUARES", "FILL THE SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MINUTES", "30 MINUTES", "60 MINUTES" };
+enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_COUNT, M_ABOUT = O_COUNT + !ANDROID_, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
+static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC", "SQUARES" }, *const n_grid[] = { "64 SQUARES", "FILL SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MIN", "30 MIN", "60 MIN" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
     { "look", "LOOK", look_name, LOOKS, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 1 },
     { "bloom", "BLOOM", n_amt, 4, 3 }, { "trails", "TRAILS", n_amt, 4, 3 }, { "rainbow", "RAINBOW", n_amt, 4, 3 }, { "scanlines", "SCANLINES", n_amt, 4, 2 }, { "tube", "CRT TUBE", n_amt, 4, 1 }, { "noise", "NOISE", n_amt, 4, 1 }, { "heartbeat", "HEARTBEAT", n_amt, 4, 1 },
@@ -176,29 +176,41 @@ static void bind(int u, GLuint t) { gActiveTexture(GL_TEXTURE0 + u); gBindTextur
 static void quad(void) { static const float q[] = { 0, 0, 1, 0, 0, 1, 1, 1 }; gVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, q); gDrawArrays(GL_TRIANGLE_STRIP, 0, 4); }
 static float vb[6000][4]; static int vn;                       /* text and boxes */
 static void rect(float x, float y, float w, float h, float u, float v, float tu, float tv) { if (vn > 5990) return; const float p[4][4] = { { x, y, u, v }, { x + w, y, u + tu, v }, { x, y + h, u, v + tv }, { x + w, y + h, u + tu, v + tv } }; static const int o[6] = { 0, 1, 2, 1, 3, 2 }; for (int i = 0; i < 6; i++, vn++) { vb[vn][0] = p[o[i]][0] / VW; vb[vn][1] = p[o[i]][1] / VH; vb[vn][2] = p[o[i]][2]; vb[vn][3] = p[o[i]][3]; } }
-static void ink(float r, float g, float b, float a) { if (vn) { gUniform4f(U(p_txt, "col"), r, g, b, a); gVertexAttribPointer(0, 4, GL_FLOAT, 0, 0, vb); gDrawArrays(GL_TRIANGLES, 0, vn); } vn = 0; }
-static void text(float x, float y, const char *s) { for (; *s; s++, x += 8) { const int c = *s - 32; if (c > 0 && c < 95) rect(x, y, 8, 16, c / 96.f, 0, 1 / 96.f, 1); } }
+static void ink(float r, float g, float b, float a) { if (vn) { gUniform2f(U(p_txt, "off"), 0, 0); gUniform4f(U(p_txt, "col"), r, g, b, a); gVertexAttribPointer(0, 4, GL_FLOAT, 0, 0, vb); gDrawArrays(GL_TRIANGLES, 0, vn); } vn = 0; }
+static void text(float x, float y, float m, const char *s) { for (; *s; s++, x += 8 * m) { const int c = *s - 32; if (c > 0 && c < 95) rect(x + .25f * m, y, 7.5f * m, 16 * m, (c + .03125f) / 96.f, 0, .9375f / 96.f, 1); } }
+static void osd(float a)                                        /* what text() laid out, as a camcorder prints it on the tape: thick white letters with a black edge, the colours a little out of line, and not quite still */
+{
+    static const float pass[][6] = { { -1.3f, 0 }, { 2.1f, 0 }, { .4f, -1.3f }, { .4f, 1.3f }, { 1.6f, 1.5f }, { -.9f, 0, 1, .10f, .25f, .6f }, { 1.6f, 0, .05f, .65f, 1, .6f }, { 0, 0, .96f, .97f, 1, 1 }, { .7f, 0, .96f, .97f, 1, 1 } };
+    if (!vn) return; const float wob = .35f * sinf(T * 7.3) * sinf(T * 1.7); gVertexAttribPointer(0, 4, GL_FLOAT, 0, 0, vb);
+    const int fine = sh > 480; for (int i = 0; i < 8 + fine; i++) { const float *p = pass[i]; gUniform2f(U(p_txt, "off"), (p[0] + wob) / VW, p[1] / VH); gUniform4f(U(p_txt, "col"), p[2], p[3], p[4], (i < 5 ? .55f : p[5]) * a); gDrawArrays(GL_TRIANGLES, 0, vn); } vn = 0;
+}
 
 /* ---------------------------------------------------------------- what is on the screen besides the squares */
 static char said[64]; static float said_t; static void say(const char *s) { snprintf(said, sizeof said, "%s", s); said_t = 2.6f; }
 #define TESTS (2 + 2 * LOOKS)
-static int menu, row, test = -1; static float test_t; static double t_frame, t_worst; static int t_n, t_slow; static float slow_for;
+static int menu, about, row, test = -1; static float test_t; static double t_frame, t_worst; static int t_n, t_slow; static float slow_for;
 static int touch_ui, tv; static float bar_t;                    /* a phone or tablet; a television. bar_t: how long the buttons on the screen stay */
 static const char *const n_bar[5] = { "MENU", "MOOD", "LOOK", "NEW", "FREEZE" };
-static struct { int cols, rows; float rh, x, y, w, h; } box;   /* the menu: one column, or two on a wide screen, with room for fingers where there is any */
-static void menu_box(void) { box.cols = VW >= 880 ? 2 : 1; box.rows = (M_COUNT + box.cols - 1) / box.cols; box.rh = cl((VH - 144) / box.rows, 21, 40); box.w = 420 * box.cols; box.h = box.rows * box.rh + 60; box.x = (VW - box.w) / 2; box.y = (VH - box.h) / 2; }
-static int menu_at(float x, float y) { menu_box(); const int c = floorf((x - box.x) / 420), r = floorf((y - box.y - 10) / box.rh); return c < 0 || c >= box.cols || r < 0 || r >= box.rows || c * box.rows + r >= M_COUNT ? -1 : c * box.rows + r; }
+static struct { int cols, rows; float rh, x, y, w, h, cw, m; } box;   /* the menu: one column, or two on a phone held sideways, with room for fingers where there is any. m: how big the letters are */
+static void menu_box(void) { box.m = touch_ui ? 1.4f : sh > 480 ? 1.25f : 1; box.cw = 290 * box.m; box.cols = touch_ui && VW >= 2 * box.cw ? 2 : 1; box.rows = (M_COUNT + box.cols - 1) / box.cols; box.rh = cl((VH - 150) / box.rows, 16 * box.m + 2, touch_ui ? 40 : 26); box.w = box.cw * box.cols; box.h = box.rows * box.rh; box.x = (VW - box.w) / 2; box.y = (VH - box.h) / 2 + 8; }
+static int menu_at(float x, float y) { menu_box(); const int c = floorf((x - box.x) / box.cw), r = floorf((y - box.y) / box.rh); return c < 0 || c >= box.cols || r < 0 || r >= box.rows || c * box.rows + r >= M_COUNT ? -1 : c * box.rows + r; }
 static float bar_x(int i) { return VW / 2 - 212 + i * 86; }
 static void words(void)
 {
     if (!menu && said_t <= 0 && test < 0 && bar_t <= 0) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if (menu) {
-        menu_box(); rect(box.x, box.y, box.w, box.h, -1, -1, 0, 0); ink(0, .02f, .05f, .78f);
-        for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * 420, y = box.y + 10 + i % box.rows * box.rh; if (i == row) { rect(x + 8, y, 404, box.rh - 1, -1, -1, 0, 0); ink(.1f, .55f, .55f, .8f); } const float ty = y + (box.rh - 16) / 2; text(x + 20, ty, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : "QUIT"); if (i < O_COUNT) text(x + 180, ty, O[i].names[O[i].v]); if (i == M_TEST) text(x + 180, ty, "2 MINUTES"); ink(.85f, 1, .95f, 1); }
-        const char *s = touch_ui ? "TAP TO CHANGE   TAP OUTSIDE TO CLOSE" : tv ? "LEFT, RIGHT: CHANGE   OK: CHOOSE   BACK: CLOSE" : "LEFT, RIGHT: CHANGE   A: OK   SELECT: CLOSE"; text(VW / 2 - strlen(s) * 4, box.y + box.h - 32, s); ink(.5f, .7f, .75f, 1); }
+        menu_box(); const float m = box.m, big = m * 1.6f; rect(0, 0, VW, VH, -1, -1, 0, 0); ink(.01f, .03f, .38f, .50f * menu_in);      /* the blue of a video recorder's menu, with the squares still showing through */
+        const unsigned sec = SDL_GetTicks() / 1000; char b[48]; snprintf(b, sizeof b, "SP %u:%02u:%02u", sec / 3600, sec / 60 % 60, sec % 60); const float hy = box.y - 16 * big - 8; text(box.x + 6, hy, big, about ? "> ABOUT" : "> MENU"); text(box.x + box.w - 6 - strlen(b) * 8 * m, hy + 16 * (big - m) / 2, m, b);
+        if (about) {
+            static const char *const l[] = { "LIVING GRID " VERSION, "", "AMBIENT MUSIC THAT MAKES ITSELF,", "AND SQUARES THAT LIVE AND DIE", "TO IT. LEAVE IT RUNNING.", "", "BY ZNIDZ. FREE SOFTWARE, GPL 3", "GITHUB.COM/ZNIDZ/LIVING-GRID", "", "THANKS TO JOHN CONWAY FOR THE", "GAME OF LIFE, AND TO REPLICANTX0X,", "SDL AND TERMINUS FONT" };
+            for (int i = 0; i < 12; i++) text(box.x + 6, box.y + i * cl(box.rh, 0, 26), m, l[i]); }
+        else {
+            for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; if (i == row) continue; text(x + 6, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_ABOUT ? "VERSION " VERSION : ""); }
+            osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m + k * .7f, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_ABOUT ? "VERSION " VERSION : ""); } ink(.02f, .05f, .45f, 1); } }
+        const char *f = about ? touch_ui ? "TAP TO GO BACK" : tv ? "BACK: MENU" : "B: MENU" : touch_ui ? "TAP TO CHANGE, OUTSIDE TO CLOSE" : tv ? "< > CHANGE  OK CHOOSE  BACK CLOSE" : "< > CHANGE   A OK   SELECT CLOSE"; text(box.x + 6, box.y + box.h + 10, m, f); osd(1); }
     else {
-        if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.07f, .13f, .18f, .72f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 4, VH - 56, n_bar[i]); ink(.85f, 1, .95f, a); }
-        if (said_t > 0 || test >= 0) { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF %d", test + 1, TESTS); const char *s = test >= 0 ? b : said; const float w = strlen(s) * 8 + 20, y = VH - (touch_ui ? 106 : 40); rect(VW / 2 - w / 2, y, w, 24, -1, -1, 0, 0); const float a = test >= 0 ? 1 : cl(said_t * 2, 0, 1); ink(0, 0, 0, .6f * a); text(VW / 2 + 10 - w / 2, y + 4, s); ink(.85f, 1, .95f, a); } }
+        if (bar_t > 0) { const float a = cl(bar_t * 2, 0, 1); for (int i = 0; i < 5; i++) rect(bar_x(i), VH - 70, 80, 44, -1, -1, 0, 0); ink(.01f, .03f, .25f, .42f * a); for (int i = 0; i < 5; i++) text(bar_x(i) + 40 - strlen(n_bar[i]) * 5, VH - 58, 1.25f, n_bar[i]); osd(a); }
+        if (said_t > 0 || test >= 0) { char b[80]; if (test >= 0) snprintf(b, sizeof b, "SPEED TEST %d OF %d", test + 1, TESTS); text(VW * .055f + 6, VH * .055f + (touch_ui && VH > VW ? 20 : 4), touch_ui ? 1.6f : sh > 480 ? 1.75f : 2, test >= 0 ? b : said); osd(test >= 0 ? 1 : cl(said_t * 2, 0, 1)); } }      /* top left, where a camcorder says what it is doing */
     gDisable(GL_BLEND);
 }
 static float cell(void) { const float a = (float)sw / sh; return (a / W < 1.f / H ? a / W : 1.f / H) * (O[O_GRID].v ? 1 : .94f); }      /* the size of a square: 1 is the height of the screen */
@@ -257,20 +269,21 @@ static void press(int b)
     idle = 0; char s[64]; if (test >= 0) { test = TESTS - 1; test_t = 9; return; }
     if (b == B_SEL) { sel_used = 0; return; }
     if (held[B_SEL]) { sel_used = 1; if (b == B_START) quit = 1; return; }
+    if (menu && about) { if (b == B_A || b == B_B) about = 0; return; }
     if (menu) {
         if (b == B_UP) row = (row + M_COUNT - 1) % M_COUNT; if (b == B_DOWN) row = (row + 1) % M_COUNT; if (b == B_B) { menu = 0; opts(1); }
         if ((b == B_LEFT || b == B_RIGHT || b == B_A) && row < O_COUNT) change(row, b == B_LEFT ? -1 : 1);
-        if (b == B_A && row == M_TEST) { menu = 0; opts(1); test_step(); } if (b == B_A && row == M_QUIT) quit = 1; return; }
+        if (b == B_A && row == M_TEST) { menu = 0; opts(1); test_step(); } if (b == B_A && row == M_ABOUT) about = 1; if (b == B_A && row == M_QUIT) quit = 1; return; }
     switch (b) {
         case B_UP: cury = (cury + 1) % H; curt = 3; break; case B_DOWN: cury = (cury + H - 1) % H; curt = 3; break; case B_LEFT: curx = (curx + W - 1) % W; curt = 3; break; case B_RIGHT: curx = (curx + 1) % W; curt = 3; break;
         case B_A: lock(1); sing(curx, cury, 95); lock(0); hit(curx, cury, colour(), 3); curt = 3; break;
         case B_B: frozen = !frozen; printf("freeze %d\n", frozen); say(frozen ? "FROZEN" : "MOVING AGAIN"); break;
-        case B_X: piece(); say("NEW PIECE"); break; case B_Y: mood((O[O_MOOD].v + 1) % MOODS); snprintf(s, sizeof s, "MOOD: %s", n_mood[O[O_MOOD].v]); say(s); break;
+        case B_X: piece(); say("NEW PIECE"); break; case B_Y: mood((O[O_MOOD].v + 1) % MOODS); say(n_mood[O[O_MOOD].v]); break;
         case B_L1: case B_R1: change(O_LOOK, b == B_L1 ? -1 : 1); say(look_name[O[O_LOOK].v]); break;
-        case B_L2: case B_R2: change(O_LEAD, 1); say(n_lead[O[O_LEAD].v]); break;
-        case B_START: paused = !paused; volto = paused ? 0 : 1; say(paused ? "PAUSED" : "PLAYING"); break; }
+        case B_L2: case B_R2: change(O_LEAD, 1); snprintf(s, sizeof s, "%s LEAD%s", n_lead[O[O_LEAD].v], O[O_LEAD].v ? "" : "S"); say(s); break;
+        case B_START: paused = !paused; volto = paused ? 0 : 1; say(paused ? "PAUSE ||" : "PLAY >"); break; }
 }
-static void button(int b, int down) { if (b < 0 || held[b] == down) return; if (down) press(b); held[b] = down; if (!down && b == B_SEL && !sel_used) { menu = !menu; idle = 0; printf("menu %s\n", menu ? "open" : "shut"); if (!menu) opts(1); } }
+static void button(int b, int down) { if (b < 0 || held[b] == down) return; if (down) press(b); held[b] = down; if (!down && b == B_SEL && !sel_used) { if (menu && about) { about = 0; return; } menu = !menu; idle = 0; printf("menu %s\n", menu ? "open" : "shut"); if (!menu) opts(1); } }
 static int gc_btn(int b) { if (ANDROID_) { if (b <= SDL_CONTROLLER_BUTTON_Y) { static const int m[] = { B_A, B_B, B_X, B_Y }; return b < 0 ? -1 : m[b]; } }      /* pads for Android have A at the bottom */
     switch (b) { case SDL_CONTROLLER_BUTTON_DPAD_UP: return B_UP; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return B_DOWN; case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return B_LEFT; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return B_RIGHT; case SDL_CONTROLLER_BUTTON_B: return B_A; case SDL_CONTROLLER_BUTTON_A: return B_B; case SDL_CONTROLLER_BUTTON_Y: return B_X; case SDL_CONTROLLER_BUTTON_X: return B_Y; case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return B_L1; case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return B_R1; case SDL_CONTROLLER_BUTTON_BACK: return B_SEL; case SDL_CONTROLLER_BUTTON_START: return B_START; } return -1; }      /* the same as GROOVE-36 */
 static int js_btn(int b) { static const int m[] = { B_A, B_B, B_Y, B_X, B_L1, B_R1, B_L2, B_R2, B_UP, B_DOWN, B_LEFT, B_RIGHT, B_SEL, B_START }; return b >= 0 && b < 14 ? m[b] : -1; }
@@ -289,7 +302,7 @@ static void finger(int what, SDL_FingerID id, float x, float y)      /* what: 0 
     if (what == 0) {
         if (getenv("GRID_debug") || !access("debug", 0)) printf("touch at %.0f, %.0f of %.0f x %.0f, menu %d, buttons %.1f\n", x, y, VW, VH, menu, bar_t);
         for (int i = 0; i < 2 && f < 0; i++) if (!fg[i].on) f = i; if (f < 0) return; fg[f].id = id; fg[f].on = 1; fg[f].used = 0; fg[f].x0 = fg[f].x = x; fg[f].y0 = fg[f].y = y;
-        if (menu) { fg[f].used = 1; const int m = menu_at(x, y); if (m >= 0) { row = m; press(B_A); } else if (x < box.x || y < box.y || x > box.x + box.w || y > box.y + box.h) { menu = 0; opts(1); } return; }
+        if (menu && about) { fg[f].used = 1; about = 0; return; } if (menu) { fg[f].used = 1; const int m = menu_at(x, y); if (m >= 0) { row = m; press(B_A); } else if (x < box.x || y < box.y || x > box.x + box.w || y > box.y + box.h) { menu = 0; opts(1); } return; }
         if (bar_t > .2f && y > VH - 76 && y < VH - 20) for (int i = 0; i < 5; i++) if (x >= bar_x(i) - 3 && x < bar_x(i) + 83) { fg[f].used = 1; bar_t = 5; if (i == 0) { menu = 1; row = 0; } else press(i == 1 ? B_Y : i == 2 ? B_R1 : i == 3 ? B_X : B_B); return; }
         bar_t = 5; if (paused) press(B_START); else tap(x, y); return; }
     if (f < 0) return; fg[f].x = x; fg[f].y = y;
@@ -346,8 +359,8 @@ int main(int argc, char **argv)
     setvbuf(stdout, 0, _IOLBF, 0); printf("Living Grid %s\n", VERSION); srand(getenv("SEED") ? atoi(getenv("SEED")) : time(0)); opts(0); O[O_LOOK].v = ri(LOOKS); O[O_MOOD].v = ri(MOODS); md[0] = ri(97); mt[0] = turn(); for (int i = 0; i < O_COUNT; i++) { char k[32]; snprintf(k, sizeof k, "GRID_%s", O[i].key); if (getenv(k)) O[i].v = abs(atoi(getenv(k))) % O[i].n; }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) { printf("SDL: %s\n", SDL_GetError()); return 1; }
     if (!gl_init(windowed)) return 1;
-    audio_lock = lock; amb_heard = heard; project_new(); eng_init(); PJ.g[G_AMB] = 1; PJ.g[G_ADRUM] = 0; PJ.g[G_APACE] = 1; PJ.g[G_ASLEEP] = 0; PJ.g[G_AMOOD] = O[O_MOOD].v; root = ri(12); PJ.g[G_ROOT] = root; amb_new(rand()); eng_play(0); grid_new(); if (getenv("QUALITY")) { quality = atoi(getenv("QUALITY")); targets(); }
-    SDL_AudioSpec want = { .freq = SR, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024, .callback = audio_cb }, got; adev = SDL_OpenAudioDevice(0, 0, &want, &got, 0); if (!adev) { printf("sound: %s\n", SDL_GetError()); say("NO SOUND DEVICE"); } else { a_len = got.samples; printf("sound: %d Hz, buffer %d, %s\n", got.freq, a_len, SDL_GetCurrentAudioDriver()); SDL_PauseAudioDevice(adev, 0); char m_[64]; snprintf(m_, sizeof m_, "%s, %s", look_name[O[O_LOOK].v], n_mood[O[O_MOOD].v]); say(!first ? m_ : touch_ui ? "TO CHANGE SETTINGS: TOUCH, THEN MENU" : tv ? "TO CHANGE SETTINGS: PRESS BACK" : "TO CHANGE SETTINGS: PRESS SELECT"); said_t = first ? 9 : 5; if (touch_ui) bar_t = said_t; printf("starts with %s%s\n", m_, first ? ", and says where the settings are" : ""); if (first && !shot) opts(1); first = 0; }
+    audio_lock = lock; amb_heard = heard; project_new(); eng_init(); PJ.g[G_AMB] = 1; PJ.g[G_ADRUM] = 0; PJ.g[G_APACE] = 1; PJ.g[G_ASLEEP] = 0; PJ.g[G_AMOOD] = O[O_MOOD].v; root = ri(12); PJ.g[G_ROOT] = root; amb_new(rand()); eng_play(0); grid_new(); if (getenv("SHOW")) menu = 1, about = getenv("SHOW")[0] == 'a'; if (getenv("QUALITY")) { quality = atoi(getenv("QUALITY")); targets(); }
+    SDL_AudioSpec want = { .freq = SR, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024, .callback = audio_cb }, got; adev = SDL_OpenAudioDevice(0, 0, &want, &got, 0); if (!adev) { printf("sound: %s\n", SDL_GetError()); say("NO SOUND DEVICE"); } else { a_len = got.samples; printf("sound: %d Hz, buffer %d, %s\n", got.freq, a_len, SDL_GetCurrentAudioDriver()); SDL_PauseAudioDevice(adev, 0); char m_[64]; snprintf(m_, sizeof m_, "%s, %s", look_name[O[O_LOOK].v], n_mood[O[O_MOOD].v]); say(!first ? m_ : touch_ui ? "SETTINGS: TOUCH, THEN MENU" : tv ? "SETTINGS: PRESS BACK" : "SETTINGS: PRESS SELECT"); said_t = first ? 9 : 5; if (touch_ui) bar_t = said_t; printf("starts with %s%s\n", m_, first ? ", and says where the settings are" : ""); if (first && !shot) opts(1); first = 0; }
     Uint64 last = SDL_GetPerformanceCounter(); const double fr = SDL_GetPerformanceFrequency(); float since = 0; int nf = 0, warm = 0;
     while (!quit) {
         events(); const Uint64 now = SDL_GetPerformanceCounter(); const double real = (now - last) / fr; last = now; const float d = cl(real, .001f, .1f);

@@ -4,37 +4,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <style>
-@font-face{font-family:VT323;src:url(data:font/woff2;base64,@@FONT@@) format('woff2')}
+@font-face{font-family:OSD;src:url(data:font/woff2;base64,@@FONT@@) format('woff2')}
+/* the words are a camcorder's: thick white letters with a black edge, the colours a little out of line, on a video recorder's blue */
+:root{--ink:#f4f6ff;--tape:-.10em 0 #ff2040a0,.13em 0 #18a8ffa0,-.09em 0 #000,.18em 0 #000,0 -.09em #000,0 .09em #000,.10em .12em #000;--blue:#0a106e}
 *{box-sizing:border-box;min-width:0}html{color-scheme:dark;background:#000}
-body{margin:0;height:100dvh;overflow:hidden;background:#000;color:#d9fff2;font:22px/1.25 VT323,ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100dvh;overflow:hidden;background:#000;color:var(--ink);font:24px/1.1 OSD,ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;text-shadow:var(--tape);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}.idle #c{cursor:none}
-button{font:inherit;color:inherit;border:0;border-radius:3px;background:#12212e;min-height:46px;padding:8px 14px;cursor:pointer}
-button:hover{background:#1c3445}button[aria-pressed=true]{background:#2f9e94;color:#00120f}
-:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
-#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:radial-gradient(#0009,#000d);cursor:pointer}
-#start h1{font-weight:400;font-size:clamp(56px,15vmin,132px);line-height:.9;margin:0;text-shadow:0 0 28px #3fd0bf99}
-#start p{margin:0;max-width:32ch;color:#b5d8d0}#start button{font-size:28px;min-height:60px;padding:10px 34px;background:#d9fff2;color:#00211c}
+button{font:inherit;color:inherit;text-transform:inherit;text-shadow:inherit;border:0;border-radius:0;background:none;min-height:44px;padding:6px 10px;cursor:pointer}
+@media(hover:hover){button:hover{background:#ffffff2e}}button[aria-pressed=true]{background:#f0f2fff0;color:var(--blue);text-shadow:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}button[aria-pressed=true]:focus-visible{outline:3px solid #6f86ff}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:24px;background:#02063c8c;cursor:pointer}
+#start h1{font-weight:400;font-size:clamp(52px,13vmin,112px);line-height:1;margin:0}
+#start p{margin:0;max-width:30ch;line-height:1.3;text-wrap:balance}#start button{font-size:36px;min-height:60px;padding:8px 26px}
 #bar{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;padding:0 8px;transition:opacity .4s}
-#bar button{background:#0c1a25d9;flex:0 1 104px;padding:8px 4px}
-#say{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;transition:opacity .4s}#say span{display:inline-block;max-width:92vw;background:#000a;padding:5px 14px;border-radius:3px}
+#bar button{background:#02083a66;flex:0 1 104px;padding:8px 4px}#bar button[aria-pressed=true]{background:#f0f2fff0}
+#say{position:fixed;left:calc(5.5vw + 6px);right:12px;top:calc(5.5vh + 8px + env(safe-area-inset-top));font-size:clamp(26px,5.6vmin,44px);pointer-events:none;transition:opacity .4s}
 .off{opacity:0;pointer-events:none}
-#menu{position:fixed;top:0;right:0;bottom:0;width:min(100%,460px);background:#04111aeb;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
-#menu[hidden],#start[hidden]{display:none}
-#top{position:sticky;top:calc(-12px - env(safe-area-inset-top));margin:-12px -18px 0;padding:12px 18px 8px;background:#04111a;display:flex;justify-content:space-between;align-items:center;z-index:1}#top b{font-weight:400;font-size:34px}
-h2{font-weight:400;font-size:26px;margin:22px 0 8px;color:#7fe0d2}
-.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:6px}.many button{padding:6px 4px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:6px 0}.row>div{display:flex;gap:4px}.row button{padding:6px 10px}
-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0;color:#b5d8d0}dt{color:#d9fff2}dd{margin:0}
-#menu p{color:#b5d8d0;margin:8px 0}
-@media(max-width:420px){#bar{gap:4px}#bar button{font-size:19px;padding:8px 2px}.row{grid-template-columns:1fr;gap:2px}.row>div button{flex:1}.many{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#menu{position:fixed;inset:0;background:#02063ca6;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top)) max(18px,50vw - 330px) calc(40px + env(safe-area-inset-bottom))}
+#lines{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#0003 2px 3px);z-index:2}
+#menu[hidden],#start[hidden],#say[hidden]{display:none}
+#top{position:sticky;top:calc(-12px - env(safe-area-inset-top));margin:-12px -10px 0;padding:12px 10px 8px;background:#04083fee;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:1}#top b{font-weight:400;font-size:38px}#tape{margin-left:auto;font-variant-numeric:tabular-nums}
+h2{font-weight:400;font-size:30px;margin:28px 0 8px}h2::before{content:'\25B6';margin-right:.5em}
+.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:2px 6px;margin:0 -10px}.many button{text-align:left}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:2px 0}.row>div{display:flex;gap:2px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;margin:0}dd{margin:0}#menu p,dl{font-size:20px;line-height:1.3}
+#menu p{margin:8px 0}a{color:inherit}
+@media(max-width:560px){body{font-size:22px}#bar{gap:4px}#bar button{font-size:20px;padding:8px 2px}.row{grid-template-columns:1fr;gap:0;margin:8px 0}.row>div{margin:0 -10px}.row>div button{flex:1 1 auto;text-align:left}.many{grid-template-columns:repeat(2,minmax(0,1fr))}.many button{padding:6px 4px 6px 10px;font-size:20px}#top b{font-size:32px}}
 @media(prefers-reduced-motion:reduce){#bar,#say{transition:none}}
 </style></head><body>
 <canvas id="c" aria-label="The grid. Tap a square to play it."></canvas>
 <div id="say" class="off" aria-live="polite"><span></span></div>
 <nav id="bar" class="off" aria-label="Controls"></nav>
-<div id="start"><h1>Living Grid</h1><p>Music that makes itself, and squares that live and die to it. Leave it running, or touch it.</p><button id="go">Start</button></div>
+<div id="start"><h1>Living Grid</h1><p>Music that makes itself, and squares that live and die to it. Leave it running, or touch it.</p><button id="go">Play ▶</button></div>
 <aside id="menu" hidden aria-label="Menu">
-<div id="top"><b>Living Grid</b><button id="close">Close</button></div>
+<div id="lines"></div><div id="top"><b>Menu</b><span id="tape">SP 0:00:00</span><button id="close">Close</button></div>
 <h2>Look</h2><div class="many" id="looks"></div>
 <h2>Mood</h2><div class="many" id="moods"></div>
 <h2>Old television</h2><div id="fx"></div>
@@ -43,6 +46,10 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0;c
 <p>Tap a square to play a note. Drag one finger sideways to darken or brighten, and up or down for busier or sparser. Drag two fingers sideways to change the speed, and up or down for more or less echo. Let go and it drifts back.</p>
 <dl><dt>Arrows, Enter</dt><dd>move and play a square</dd><dt>W A S D</dt><dd>the same as one finger</dd><dt>I J K L</dt><dd>the same as two fingers</dd><dt>M, V</dt><dd>next mood, next look</dd><dt>N</dt><dd>new piece, new key</dd><dt>Z, Space</dt><dd>freeze, pause</dd><dt>F</dt><dd>full screen</dd><dt>Esc</dt><dd>this menu</dd></dl>
 <p>A game controller works too: sticks bend it, A plays, X makes a new piece, Y changes the mood and L1 and R1 the look.</p>
+<h2>About</h2><p>Living Grid, version @@VERSION@@</p>
+<p>Ambient music that makes itself, and squares that live and die to it. Leave it running.</p>
+<p>By Znidz. Free software, GPL 3. The Android and R36S apps and the source are at <a href="https://github.com/Znidz/living-grid" target="_blank" rel="noopener">github.com/Znidz/living-grid</a></p>
+<p>Thanks to John Conway for the Game of Life, and to ReplicantX0X and Terminus Font.</p>
 </aside>
 <script id="wasm" type="text/plain">@@WASM@@</script>
 <script>{
@@ -62,11 +69,12 @@ const paint=()=>{const on=(id,i)=>document.querySelectorAll(`#${id} button`).for
  O.fx.forEach((v,i)=>on('fx'+i,v));on('o-fill',O.fill);on('o-lead',O.lead);on('o-wander',O.wander);on('o-sleep',O.sleep)};
 const setLook=(i,q)=>{O.look=style=(i+NAMES.length)%NAMES.length;if(!q)say(NAMES[style]);paint();save()},setMood=(i,q)=>{O.mood=mood=(i+MOODS.length)%MOODS.length;E.setg(0,mood);if(!q)say(MOODS[mood]);paint();save()};
 const piece=q=>{root=(root+[2,3,5,7,8][RF()*5|0])%12;E.setg(4,root);E.piece(RF()*1e9|0);if(!q)say('New piece')},freeze=()=>{frozen=!frozen;$('b-freeze').setAttribute('aria-pressed',frozen);say(frozen?'Frozen':'Moving again')};
-const pause=v=>{v??=!paused;if(v===paused)return;paused=v;if(ac)v?ac.suspend():ac.resume();if(!v&&!ac)t0=performance.now()/1000-made/SR;last=performance.now();if(started)say(v?'Paused. Tap to go on':'Playing');v?lock(0):lock(1)};
-const setLead=v=>{O.lead=v;sings=!!v;say(v?'The squares play the notes':'The music lights the squares');paint();save()},setSleep=v=>{O.sleep=v;sleepAt=v?performance.now()+[0,15,30,60][v]*6e4:0;if(out)out.gain.setTargetAtTime(.9,ac.currentTime,.3);paint()};
+const pause=v=>{v??=!paused;if(v===paused)return;paused=v;if(ac)v?ac.suspend():ac.resume();if(!v&&!ac)t0=performance.now()/1000-made/SR;last=performance.now();if(started)say(v?'Pause ||':'Play ▶');v?lock(0):lock(1)};
+const setLead=v=>{O.lead=v;sings=!!v;say(v?'Squares lead':'Music leads');paint();save()},setSleep=v=>{O.sleep=v;sleepAt=v?performance.now()+[0,15,30,60][v]*6e4:0;if(out)out.gain.setTargetAtTime(.9,ac.currentTime,.3);paint()};
 let wl;const lock=async on=>{try{if(!on){wl?.release();wl=null}else if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch{}};
 const canFull=document.fullscreenEnabled||document.webkitFullscreenEnabled,full_=()=>{const d=document,e=d.documentElement;try{const r=d.fullscreenElement||d.webkitFullscreenElement?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(e.requestFullscreen||e.webkitRequestFullscreen).call(e);r?.catch?.(()=>say('Full screen isn\u2019t allowed here'))}catch{}};
-const menu=v=>{$('menu').hidden=!v;$('bar').classList.toggle('off',v);if(v){paint();$('close').focus({preventScroll:true})}else{document.activeElement?.blur();wake()}};
+const born_=performance.now(),tape=()=>{if($("menu").hidden)return;const t=(performance.now()-born_)/1000|0,z=n=>String(n).padStart(2,'0');$('tape').textContent=`SP ${t/3600|0}:${z((t/60|0)%60)}:${z(t%60)}`;setTimeout(tape,1000)};
+const menu=v=>{$('menu').hidden=!v;$('bar').classList.toggle('off',v);$('say').hidden=v;if(v){paint();tape();$('close').focus({preventScroll:true})}else{document.activeElement?.blur();wake()}};
 const BAR=[['menu','Menu',()=>menu(true)],['mood','Mood',()=>setMood(O.mood+1)],['look','Look',()=>setLook(O.look+1)],['new','New',()=>piece()],['freeze','Freeze',freeze],...(canFull?[['full','Full',full_]]:[])];
 $('bar').innerHTML=BAR.map(b=>`<button id="b-${b[0]}">${b[1]}</button>`).join('');for(const b of BAR)$('b-'+b[0]).onclick=()=>{wake();b[2]()};
 $('b-full')?.setAttribute('aria-label','Full screen');

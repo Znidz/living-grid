@@ -11,7 +11,7 @@ Ambient music that writes itself, with a grid of 64 squares that live and die to
 
 ## On the web
 
-`docs/index.html` is the whole of Living Grid as one page, for a phone, a computer or a television's browser: every look and mood, touch, mouse, keyboard and controller. It uses the same engine and the same picture code as the app. To rebuild it, run `preview/build.sh`, then `web/build.sh` (the page round it is `web/page.html`). With GitHub Pages set to the `docs` folder it is a website that can be added to the home screen and opens without a connection. The lettering is VT323, under the licence in `web/vt323-LICENSE.txt`.
+`docs/index.html` is the whole of Living Grid as one page, for a phone, a computer or a television's browser: every look and mood, touch, mouse, keyboard and controller. It uses the same engine and the same picture code as the app. To rebuild it, run `preview/build.sh`, then `web/build.sh` (the page round it is `web/page.html`). With GitHub Pages set to the `docs` folder it is a website that can be added to the home screen and opens without a connection. The lettering is the app's, made into a web font by `web/font.py`.
 
 ## Install on Android
 
