@@ -14,6 +14,7 @@
 #include <time.h>
 #include "engine/song.h"
 #include "engine/still.h"
+#include "warmth.h"
 #include "font_data.h"
 #include "shaders.h"
 #include "moods.h"
@@ -56,7 +57,7 @@ static void audio_cb(void *u, Uint8 *s, int len)
 {
     (void)u; static float b[8192]; int16_t *o = (int16_t *)s; int n = len / 4; const Uint64 t0 = SDL_GetPerformanceCounter(), fr = SDL_GetPerformanceFrequency(); const double per = (double)n / SR;
     if (a_last && (double)(t0 - a_last) / fr > per * 2.2) a_late++; a_last = t0;      /* asked for much later than it should be: the last piece ran out */
-    while (n > 0) { const int k = n > 4096 ? 4096 : n; eng_render(b, k); for (int i = 0; i < k * 2; i++) { if (!(i & 63)) vol += (volto - vol) * .0015f; const float x = b[i] * vol * 1.2f; *o++ = 32767 * (x > 1 ? 1 : x < -1 ? -1 : x); } n -= k; }
+    while (n > 0) { const int k = n > 4096 ? 4096 : n; eng_render(b, k); warmth(b, k); for (int i = 0; i < k * 2; i++) { if (!(i & 63)) vol += (volto - vol) * .0015f; const float x = b[i] * vol * 1.2f; *o++ = 32767 * (x > 1 ? 1 : x < -1 ? -1 : x); } n -= k; }
     const double w = (double)(SDL_GetPerformanceCounter() - t0) / fr / per; a_busy += w; a_n++; if (w > a_worst) a_worst = w;
 }
 
