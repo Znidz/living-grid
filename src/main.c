@@ -18,6 +18,7 @@
 #include "font_data.h"
 #include "shaders.h"
 #include "moods.h"
+#include "prism.h"
 #define VERSION "0.9"
 #include <unistd.h>
 #ifdef __ANDROID__
@@ -73,10 +74,10 @@ static int at(int x, int y) { return (y + H) % H * W + (x + W) % W; }
 static float colour(void) { return (chd[nc++ & 3] - .4f) * .5f; }
 static void born(int i, float c) { al[i] = 1; age[i] = 0; hu[i] = c; id_[i] = rf(); }
 static float ring[8][4]; static int nring;      /* RIPPLES: a ring for each note: where, how far out, how strong */
-static struct Beam { float x, y, X, Y, a, A, p, s, q; } beam[4] = { { 3, 4, 3, 4, 0, 0, .3f, 0 }, { 4, 4, 4, 4, 1.7f, 1.7f, .3f, 9 }, { 5, 4, 5, 4, 3.4f, 3.4f, .3f, 18 }, { 6, 4, 6, 4, 5.1f, 5.1f, .3f, 27 } }; static int nbeam;      /* PRISM: left, right, top and bottom take turns. Each is aimed at a tile, leaves it at an angle and flares with the note */
+static struct Beam { float x, y, X, Y, p, s, q; } beam[4] = { { 7, 3, 7, 3, .3f, 0 }, { 9, 5, 9, 5, .3f, 9 }, { 5, 4, 5, 4, .3f, 18 }, { 10, 4, 10, 4, .3f, 27 } }; static int nbeam;      /* PRISM: left, right, top and bottom take turns. Each is aimed at the tile of a note, and flares with it */
 static float md[4] = { 5, 0, 0, 0 }, mt[2];      /* MANDALA: which one, how much of it is drawn, how far it and the last one have turned, and how fast each turns (about half do) */
 static float turn(void) { return rf() < .5f ? 0 : (rf() < .5f ? -1 : 1) * (.012f + .02f * rf()); }
-static void hit(int x, int y, float c, int n) { if (n) { struct Beam *b = &beam[nbeam++ & 3]; b->X = x + .5f; b->Y = y + .5f; b->A += (rf() - .5f) * 1.4f; b->q = 1; if (O[O_LOOK].v == 10) md[1] += .0022f; } if (n || rf() < .25f) { float *r = ring[nring++ & 7]; r[0] = x + .5f; r[1] = y + .5f; r[2] = 0; r[3] = n > 2 ? 1.3f : 1; } const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
+static void hit(int x, int y, float c, int n) { if (n) { struct Beam *b = &beam[nbeam++ & 3]; b->X = x + .5f; b->Y = y + .5f; b->q = .6f; if (O[O_LOOK].v == 10) md[1] += .0022f; } if (n || rf() < .25f) { float *r = ring[nring++ & 7]; r[0] = x + .5f; r[1] = y + .5f; r[2] = 0; r[3] = n > 2 ? 1.3f : 1; } const int i = at(x, y); born(i, c); fl[i] = 1; while (n--) { const int j = at(x + ri(3) - 1, y + ri(3) - 1); if (!al[j]) born(j, c + .03f); } }
 static int sw = 640, sh = 480;                                 /* the screen, in pixels: any shape */
 static void grid_size(int *w, int *h)                          /* filling the screen: 9 squares across the short side (12 if it is nearly square), as many as fit along the long one */
 {
@@ -109,16 +110,16 @@ static void tock(void)
  X(void,Uniform1i,(GLint,GLint)) X(void,Uniform1f,(GLint,float)) X(void,Uniform2f,(GLint,float,float)) X(void,Uniform3f,(GLint,float,float,float)) X(void,Uniform4f,(GLint,float,float,float,float)) X(void,Uniform4fv,(GLint,GLsizei,const float*)) X(void,UniformMatrix3fv,(GLint,GLsizei,GLboolean,const float*)) \
  X(void,GenTextures,(GLsizei,GLuint*)) X(void,BindTexture,(GLenum,GLuint)) X(void,ActiveTexture,(GLenum)) X(void,TexParameteri,(GLenum,GLenum,GLint)) X(void,TexImage2D,(GLenum,GLint,GLint,GLsizei,GLsizei,GLint,GLenum,GLenum,const void*)) X(void,PixelStorei,(GLenum,GLint)) \
  X(void,DeleteFramebuffers,(GLsizei,const GLuint*)) X(void,DeleteTextures,(GLsizei,const GLuint*)) X(void,GenFramebuffers,(GLsizei,GLuint*)) X(void,BindFramebuffer,(GLenum,GLuint)) X(void,FramebufferTexture2D,(GLenum,GLenum,GLenum,GLuint,GLint)) X(GLenum,CheckFramebufferStatus,(GLenum)) X(void,Viewport,(GLint,GLint,GLsizei,GLsizei)) X(void,ClearColor,(float,float,float,float)) X(void,Clear,(GLbitfield)) \
- X(void,VertexAttribPointer,(GLuint,GLint,GLenum,GLboolean,GLsizei,const void*)) X(void,EnableVertexAttribArray,(GLuint)) X(void,DrawArrays,(GLenum,GLint,GLsizei)) X(void,Enable,(GLenum)) X(void,Disable,(GLenum)) X(void,BlendFunc,(GLenum,GLenum)) X(void,ReadPixels,(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void*)) X(const GLubyte*,GetString,(GLenum))
+ X(void,VertexAttribPointer,(GLuint,GLint,GLenum,GLboolean,GLsizei,const void*)) X(void,EnableVertexAttribArray,(GLuint)) X(void,DisableVertexAttribArray,(GLuint)) X(void,DrawArrays,(GLenum,GLint,GLsizei)) X(void,Enable,(GLenum)) X(void,Disable,(GLenum)) X(void,BlendFunc,(GLenum,GLenum)) X(void,ReadPixels,(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void*)) X(const GLubyte*,GetString,(GLenum))
 #define X(r,n,a) static r (GL_APIENTRY *g##n) a;
 GLF(X)
 #undef X
 static SDL_Window *win; static SDL_GLContext ctx; static float VW = 640, VH = 480; static int unit = 1;      /* text is laid out on a sheet of VW x VH, which has the shape of the screen. unit: how many pixels make one dot of the old screen */
-enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[LOOKS][2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, t_cells, t_hi, t_past, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn smaller and simpler, 2 and the glow and rainbow simpler too */
+enum { F_SCENE, F_T0, F_T1, F_G0, F_G1, F_SKY, F_OUT, NFB }; static struct { GLuint t, f; int w, h; } fb[NFB]; static GLuint p_look[LOOKS][2], p_trail, p_bright, p_blur, p_mix[32], p_sky, p_copy, p_txt, p_rays, t_cells, t_hi, t_past, t_font; static int quality, tr;      /* quality: 0 everything, 1 squares drawn smaller and simpler, 2 and the glow and rainbow simpler too */
 static GLuint shader(GLenum k, const char *def, const char *src) { const char *s[2] = { def, src }; GLuint h = gCreateShader(k); gShaderSource(h, 2, s, 0); gCompileShader(h); GLint ok; gGetShaderiv(h, GL_COMPILE_STATUS, &ok); if (!ok) { char l[900]; gGetShaderInfoLog(h, 900, 0, l); printf("shader: %s\n", l); } return h; }
 static GLuint prog(const char *vs, const char *def, const char *fs)
 {
-    GLuint p = gCreateProgram(); gAttachShader(p, shader(GL_VERTEX_SHADER, "", vs)); gAttachShader(p, shader(GL_FRAGMENT_SHADER, def, fs)); gBindAttribLocation(p, 0, "p"); gLinkProgram(p); GLint ok; gGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) printf("shader link failed\n");
+    GLuint p = gCreateProgram(); gAttachShader(p, shader(GL_VERTEX_SHADER, "", vs)); gAttachShader(p, shader(GL_FRAGMENT_SHADER, def, fs)); gBindAttribLocation(p, 0, "p"); gBindAttribLocation(p, 1, "w"); gLinkProgram(p); GLint ok; gGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) printf("shader link failed\n");
     gUseProgram(p); static const char *n[] = { "cur", "prev", "trail", "glow", "sky", "hi", "past" }; for (int i = 0; i < 7; i++) gUniform1i(gGetUniformLocation(p, n[i]), i); gUniform1i(gGetUniformLocation(p, "cells"), 0); return p;
 }
 static GLuint texture(int w, int h, GLenum f, const void *d, int q)
@@ -155,7 +156,7 @@ static void gl_things(void)                                    /* everything we 
     gPixelStorei(GL_UNPACK_ALIGNMENT, 1); gClearColor(0, 0, 0, 1); gEnableVertexAttribArray(0);
     static unsigned char px[96 * 8 * 16]; for (int c = 0; c < 95; c++) for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) px[y * 768 + c * 8 + x] = rx_font16[c][y] & 0x80 >> x ? 255 : 0; t_font = texture(768, 16, GL_LUMINANCE, px, sh == 480 ? GL_NEAREST : GL_LINEAR); t_cells = texture(8, 8, GL_RGBA, 0, GL_NEAREST); t_hi = texture(17, 17, GL_RGBA, 0, GL_LINEAR); t_past = texture(8, 64, GL_RGBA, 0, GL_NEAREST);
     p_trail = prog(VS, "", FS_TRAIL); p_bright = prog(VS, "", FS_BRIGHT); p_blur = prog(VS, "", FS_BLUR); p_txt = prog(VS_TXT, "", FS_TXT);
-    p_sky = prog(VS, "", FS_SKY); p_copy = prog(VS, "", FS_COPY);
+    p_sky = prog(VS, "", FS_SKY); p_copy = prog(VS, "", FS_COPY); p_rays = prog("precision highp float;\n" RAYS_VS, "", HEAD RAYS);
     targets();
 }
 static GLuint mixer(int i) { if (!p_mix[i]) { char d[120]; snprintf(d, sizeof d, "%s%s%s%s%s", i & 1 ? "#define TRAILS\n" : "", i & 2 ? "#define RAINBOW\n" : "", i & 4 ? "#define TUBE\n" : "", i & 8 ? "#define NOISE\n" : "", i & 16 ? "#define SKY\n" : ""); p_mix[i] = prog(VS, d, FS_MIX); } return p_mix[i]; }      /* made when first needed */
@@ -249,21 +250,28 @@ static void smooth(void)                                       /* the squares at
     bind(5, t_hi); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, b);
 }
 /* what the later looks need besides the squares. Only for the look in use */
-static float bm[4][4], bf[4][4]; static unsigned char past[32 * 32 * 4 * 8];
+static float bm[4][5]; static unsigned char past[32 * 32 * 4 * 8];
 static void extras(int look, float dd)
 {
     if (look == 6) { const int n = W * H * 4; static int was; static float pt; if (was != n) { was = n; for (int i = 0; i < 8; i++) memcpy(past + i * n, ct, n); } if ((pt += dd) > .14f) { pt = fmodf(pt, .14f); memmove(past + n, past, n * 7); } memcpy(past, ct, n); bind(6, t_past); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H * 8, 0, GL_RGBA, GL_UNSIGNED_BYTE, past); }      /* VIDEO FEEDBACK: the last 8 states of the squares */
-    if (look == 9) { const float k = 1 / cell(), hx = (float)sw / sh * k / 2 + .4f, hy = k / 2 + .4f, z = cl(dd * 1.3f, 0, 1), tt = fmod(T, 3600); for (int i = 0; i < 4; i++) { struct Beam *b = &beam[i]; if (b->X > W) b->X = W / 2.f; if (b->Y > H) b->Y = H / 2.f; b->x += (b->X - b->x) * z; b->y += (b->Y - b->y) * z; b->a += (b->A - b->a) * z * .6f; b->q += (.16f - b->q) * cl(dd * .6f, 0, 1); b->p += (b->q - b->p) * cl(dd * 2.2f, 0, 1);
-        const float w = sinf(tt * .09f + b->s) * .8f, ox = W / 2.f + (i == 0 ? -hx : i == 1 ? hx : w * hx), oy = H / 2.f + (i == 2 ? hy : i == 3 ? -hy : w * hy), l = atan2f(b->y - oy, b->x - ox) + .55f * sinf(b->a); bm[i][0] = ox; bm[i][1] = oy; bm[i][2] = b->x; bm[i][3] = b->y; bf[i][0] = cosf(l); bf[i][1] = sinf(l); bf[i][2] = b->p; bf[i][3] = .20f; } }
+    if (look == 9) { const float k = 1 / cell(), hx = (float)sw / sh * k / 2 + .4f, hy = k / 2 + .4f, z = dd * .45f, top = dd * .4f, tt = fmod(T, 3600); for (int i = 0; i < 4; i++) { struct Beam *b = &beam[i]; if (b->X > W) b->X = W / 2.f; if (b->Y > H) b->Y = H / 2.f; b->x += cl((b->X - b->x) * z, -top, top); b->y += cl((b->Y - b->y) * z, -top, top); b->q += (.42f - b->q) * cl(dd * .6f, 0, 1); b->p += (b->q - b->p) * cl(dd * 2.2f, 0, 1);
+        const float w = sinf(tt * .09f + b->s) * .8f; bm[i][0] = W / 2.f + (i == 0 ? -hx : i == 1 ? hx : w * hx); bm[i][1] = H / 2.f + (i == 2 ? hy : i == 3 ? -hy : w * hy); bm[i][2] = b->x; bm[i][3] = b->y; bm[i][4] = b->p * cl(fminf(tt, 3600 - tt) / 1.5f, 0, 1); } }      /* where each beam comes from and is aimed. Where it goes is up to the glass */
     if (look == 10) { md[1] += dd / 75; md[2] += dd * mt[0]; md[3] += dd * mt[1]; if (md[1] > 1.06f) { md[0] = (int)(md[0] + 1) % 97; md[1] = 0; md[3] = md[2]; md[2] = 0; mt[1] = mt[0]; mt[0] = turn(); } }
+}
+static void rays(void)                                         /* PRISM: the beams, over the glass */
+{
+    static float alive[MAXC]; for (int i = 0; i < W * H; i++) alive[i] = cl(en[i], 0, 1); const int n = prism_light(bm[0], alive, W, H, quality > 0); gUseProgram(p_rays); const float *k = now_;
+    gUniform1f(U(p_rays, "asp"), (float)sw / sh); gUniform1f(U(p_rays, "h"), hue - floorf(hue)); gUniform1f(U(p_rays, "lit"), lit * (1 - .55f * menu_in)); gUniform1f(U(p_rays, "cell"), cell()); gUniform2f(U(p_rays, "dim"), W, H); gUniform2f(U(p_rays, "tone"), k[K_CLEAN], k[K_SOFT]); gUniform4f(U(p_rays, "form"), k[K_BIT], k[K_CRYS], k[K_NEON], k[K_JELLY]); gUniform1f(U(p_rays, "own"), k[K_OWN]); gUniform3f(U(p_rays, "c0"), k[K_C0], k[K_C0 + 1], k[K_C0 + 2]); gUniform3f(U(p_rays, "c1"), k[K_C0 + 3], k[K_C0 + 4], k[K_C0 + 5]); gUniform3f(U(p_rays, "c2"), k[K_C0 + 6], k[K_C0 + 7], k[K_C0 + 8]);
+    gEnable(GL_BLEND); gBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ONE);      /* light on light levels off instead of burning out */
+    gEnableVertexAttribArray(1); gVertexAttribPointer(0, 4, GL_FLOAT, 0, 24, prism_v); gVertexAttribPointer(1, 2, GL_FLOAT, 0, 24, prism_v + 4); gDrawArrays(GL_TRIANGLES, 0, n); gDisableVertexAttribArray(1); gDisable(GL_BLEND);
 }
 static void draw(float d)
 {
     for (int i = 0; i < W * H; i++) { ct[i * 4] = cl(en[i] + fl[i] * .3f, 0, 1) * 255; ct[i * 4 + 1] = (hu[i] - floorf(hu[i])) * 255; ct[i * 4 + 2] = fl[i] * 255; ct[i * 4 + 3] = id_[i] * 255; }
-    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 2 || look == 4) smooth(); extras(look, d * (1 + R[0] * .7f)); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); if (look == 9) gUniform4fv(U(p, "bm"), 4, bm[0]), gUniform4fv(U(p, "bf"), 4, bf[0]); if (look == 10) gUniform4fv(U(p, "md"), 1, md); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); quad();
+    bind(0, t_cells); gTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, ct); const int look = O[O_LOOK].v; if (look == 2 || look == 4) smooth(); extras(look, d * (1 + R[0] * .7f)); GLuint p = looker(look, quality > 0); use(p, F_SCENE); if (look) { const float s = fmod(T, 3600), k = lit * (1 - .55f * menu_in) * cl(fminf(s, 3600 - s) / 1.5f, 0, 1); gUniform1f(U(p, "lit"), k); gUniform4fv(U(p, "ring"), 8, ring[0]); if (look == 10) gUniform4fv(U(p, "md"), 1, md); }      /* the clock starts again once an hour: dip to dark, so nobody sees the jump */ bind(0, t_cells); const float a = (float)sw / sh; gUniform1f(U(p, "cell"), cell()); gUniform3f(U(p, "cursor"), curx, cury, cl(curt, 0, 1)); quad(); if (look == 9) rays();
     int src = F_SCENE; const int trails = O[O_TRAIL].v > 0;
     const float bk = beatk[O[O_BEAT].v], bg = 1 - .5f * bk + 1.7f * bk * bt;      /* dims between beats, swells on them */
-    const float pale = fmaxf(now_[K_CLEAN], now_[K_SKY]); if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf(.945f + .03f * cl(R[1], -1, 1) + .022f * now_[K_SMEAR] * (1 - cl(R[1], 0, 1)), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - fmaxf(pale, .85f * now_[K_OWN])), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
+    const float pale = fmaxf(now_[K_CLEAN], now_[K_SKY]); if (trails) { p = p_trail; use(p, F_T0 + !tr); gUniform1f(U(p, "beat"), bk * bt); bind(0, fb[F_SCENE].t); bind(1, fb[F_T0 + tr].t); gUniform1f(U(p, "keep"), powf((look == 9 ? .90f : 1) * (.945f + .03f * cl(R[1], -1, 1) + .022f * now_[K_SMEAR] * (1 - cl(R[1], 0, 1))), d * 60)); const float an = (O[O_RAINBOW].v ? .05f * d * 60 : .008f) * (1 - fmaxf(pale, .85f * now_[K_OWN])), c = cosf(an), s = sinf(an), k = (1 - c) / 3, q = .57735f * s, m[9] = { c + k, k + q, k - q, k - q, c + k, k + q, k + q, k - q, c + k }; gUniformMatrix3fv(U(p, "hue"), 1, 0, m); quad(); tr = !tr; src = F_T0 + tr; }
     if (O[O_BLOOM].v) { p = p_bright; use(p, F_G0); bind(0, fb[src].t); gUniform2f(U(p, "px"), 1.f / fb[src].w, 1.f / fb[src].h); quad(); p = p_blur; for (int k = 0; k < (quality > 1 ? 1 : 2); k++) { use(p, F_G1); bind(0, fb[F_G0].t); gUniform2f(U(p, "px"), (1.f + k) / fb[F_G0].w, 0); quad(); use(p, F_G0); bind(0, fb[F_G1].t); gUniform2f(U(p, "px"), 0, (1.f + k) / fb[F_G0].h); quad(); } }
     const int sky = pale > .01f; if (sky) { use(p_sky, F_SKY); quad(); }
     const float rb = quality > 1 ? 0 : amt(O_RAINBOW) * (1 - .8f * pale); p = mixer(trails | (rb > 0) << 1 | (O[O_TUBE].v > 0) << 2 | (O[O_NOISE].v > 0) << 3 | sky << 4); const int half = unit > 1, un = half ? 1 : unit, ow = half ? fb[F_OUT].w : sw, oh = half ? fb[F_OUT].h : sh; use(p, half ? F_OUT : -1); if (sky) bind(4, fb[F_SKY].t); bind(0, fb[F_SCENE].t); bind(2, fb[F_T0 + tr].t); bind(3, fb[F_G0].t); gUniform2f(U(p, "px"), un, (float)oh / (3 * un)); if (ANDROID_ || tv) gViewport(2 * un * sinf(T / 61), 2 * un * cosf(T / 83), ow, oh);      /* on phones and TVs the picture creeps a few pixels about, so nothing burns in */

@@ -62,19 +62,12 @@ void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,b=floor(g-.5);vec3 T=vec3(1.)
   float gs=fract((f.x+f.y*.8)*.5+t*.035+hash(o+3.)*2.);sp+=m*(1.-bv)*vec3(.12)*smoothstep(.0,.03,gs)*smoothstep(.17,.13,gs)*(.25+.75*e); \
   vec2 u=abs(f-vec2(.14,-.18))-(sz-.16);gl+=q*e*smoothstep(.24,-.10,length(max(u,0.)))*.17;}} \
  float L=lamp(g+rf);vec3 c=mix(gl*(.5+L)+pal(h+.5)*.02,(L+B)*T,A)+max(sp,vec3(-.05));gl_FragColor=vec4((max(c,0.)+CU(g))*lit,1.);})
-/* PRISM: every square is a cut prism. Four beams come in from the edges of the screen (bm: from, to), each aimed at the tile of a note, and leave it as a rainbow (bf: which way, how bright, how wide). A fifth light passes slowly over them from above */
-#define PRISM GL(uniform vec4 bm[4];uniform vec4 bf[4]; \
-vec3 rb(float x){vec3 c=clamp(abs(fract(x*.80+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);c=mix(c,vec3(dot(c,vec3(.33))),.10);return mix(c,pal(x+h),.55*max(own,tone.x)+.35*tone.y);} \
-vec3 beams(vec2 g){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec4 b=bm[i];vec4 a=bf[i];vec2 D=b.zw-b.xy;float l=length(D);D/=l;vec2 p=g-b.xy;float s=dot(p,D),x=abs(dot(p,vec2(-D.y,D.x))),in1=smoothstep(l+.05,l-.10,s); \
-  c+=vec3(1.,.98,.94)*in1*a.z*(smoothstep(.115,.035,x)*1.05+.030/(x*x*10.+.10)*.75); \
-  vec2 q=g-b.zw;float al=dot(q,a.xy),y=dot(q,vec2(-a.y,a.x))/(.10+max(al,0.)*a.w);if(al>-.1&&abs(y)<1.15)c+=rb(clamp(.5+.5*y,0.,1.))*smoothstep(-.1,.25,al)*smoothstep(1.15,.80,abs(y))*a.z*(.34+1.25/(1.+al*.45));}return c*.42;} \
-void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);vec2 P=dim*.5+dim*.42*vec2(sin(t*.131),sin(t*.173+1.));if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r; \
-  vec2 r=abs(f);float mx=max(r.x,r.y),m=smoothstep(.465,.445,mx),tb=smoothstep(.215,.200,mx);vec2 n=r.x>r.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y)); \
-  vec3 Lt=beams(g+(n*(1.-tb)*.46+tb*vec2(.12,-.09))*m*e);vec2 o=P-id-.5;float dl=length(o),pool=exp(-dl*dl*.16);o/=dl+.3; \
-  float ph=dot(f,o)*1.5+dot(n,o)*.22*(1.-tb)+.5+t*.02+k.a*.35,fc=.5+.5*dot(n,vec2(-.5,.85))*(1.-tb); \
-  vec3 gls=q*(.022+e*(.16+.20*fc))+rb(fract(ph))*(pool*(.06+.52*e)+.18*e+.30*k.b)*(.35+.65*fc)*(1.-.35*tb)+Lt*(.66+.75*e*(.4+.8*fc)); \
-  float ed=max(smoothstep(.014,.0,abs(mx-.205)),smoothstep(.014,.0,abs(r.x-r.y))*(1.-tb));gls+=(q*.4+.35)*ed*(.05+.30*e+.45*pool*e)+vec3(.45)*smoothstep(.02,.0,abs(mx-.44))*(.10+.45*e)*fc; \
-  c=mix(Lt*.66,gls,m);}else c=beams(g)*.66;vec2 pp=(g-P);c+=vec3(.022,.022,.025)*exp(-dot(pp,pp)*.10);gl_FragColor=vec4((c+CU(g))*lit,1.);})
+/* PRISM: every square is a block of glass, glued together along one diagonal. This draws the glass. The light is worked out in prism.h and laid over it with RAYS */
+#define PRISM GL(void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,id=floor(g),f=fract(g)-.5;vec3 c=vec3(0.);vec2 P=dim*.5+dim*.42*vec2(sin(t*.131),sin(t*.173+1.)); \
+ if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);vec3 q=pal(k.g+h);float e=k.r,cut=mod(mod(id.x,2.)+id.y+floor(id.x*id.y/3.+.1),2.); \
+  vec2 r=abs(f);float mx=max(r.x,r.y),m=smoothstep(.465,.445,mx),dg=f.y+(cut>.5?f.x:-f.x),hf=smoothstep(-.012,.012,dg),bv=smoothstep(.375,.400,mx);vec2 n=r.x>r.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y));float fc=.5+.5*dot(n,vec2(-.5,.85));vec2 o=P-id-.5;float pool=exp(-dot(o,o)*.05); \
+  c=m*(q*(.022+e*(.15+.10*hf+.20*bv*fc)+e*pool*.16+.30*k.b)+(q*.4+.35)*(smoothstep(.016,.0,abs(dg))*(.03+.24*e)+smoothstep(.014,.0,abs(mx-.385))*(.02+.10*e))+vec3(.45)*smoothstep(.02,.0,abs(mx-.44))*(.07+.42*e)*fc);} \
+ gl_FragColor=vec4((c+CU(g))*lit,1.);})
 /* MANDALA: laid by hand out of small square tiles, 40 across, five to each living square. The plan of a palace: a flower in the middle, a square palace with a T-shaped gate on each of its four sides, then rings of petals, of pearls and of fire.
  * It is laid from the middle out. Then the next is laid over it while its own tiles are taken away. md: which one, how much is laid, how far it and the last one have turned */
 #define MANDALA GL(uniform vec4 md; \
@@ -97,3 +90,8 @@ vec4 mand(vec2 p,float sd,float pr,float go,float tn){float cs=cos(tn),sn=sin(tn
 void main(){vec2 g=(v-.5)*vec2(asp,1.)/cell+dim*.5,p=(v-.5)*vec2(asp,1.)/(min(asp,1.)*.5)*1.06,id=floor(g),f=abs(fract(g)-.5);vec3 c=vec3(0.); \
  if(id.x>=0.&&id.y>=0.&&id.x<dim.x&&id.y<dim.y){vec4 k=texture2D(cells,(id+.5)/dim);float b=max(f.x,f.y);c=pal(k.g+h)*smoothstep(.44,.40,b)*(.028+.15*k.r+.10*k.b);} \
  if(md.y<1.){vec4 o=mand(p,mod(md.x+96.,97.),2.,md.y,md.w);c=mix(c,o.rgb,o.a);}vec4 o=mand(p,md.x,md.y*1.02,0.,md.z);c=mix(c,o.rgb,o.a);gl_FragColor=vec4((c+CU(g))*lit,1.);})
+/* the light of PRISM: thin soft bars, added up. Where every colour of a ray lies together they make white. k: across, colour, how white, strength */
+#define RAYS_VS GL(attribute vec4 p;attribute vec2 w;uniform vec2 dim;uniform float asp,cell;varying vec4 k;void main(){k=vec4(p.zw,w);gl_Position=vec4((p.xy-dim*.5)*2.*cell/vec2(asp,1.),0.,1.);})
+#define RAYS GL(varying vec4 k; \
+vec3 rb(float x){vec3 c=clamp(abs(fract(x*.80+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);c=mix(c,vec3(dot(c,vec3(.33))),.10);return mix(c,pal(x+h),.55*max(own,tone.x)+.35*tone.y);} \
+void main(){float a=1.-k.x*k.x;vec3 w=vec3(1.,.98,.94),c=k.y>1.5?w:mix(rb(k.y)*vec3(1.9,2.0,2.1),w,k.z);gl_FragColor=vec4(c*a*a*k.w*lit,1.);})

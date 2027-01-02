@@ -5,6 +5,7 @@
 #include "still.h"
 #include "../src/moods.h"
 #include "../src/warmth.h"
+#include "../src/prism.h"
 #include <string.h>
 void eng_voice(int t, int note, int vel, int gate, int slide);
 static float out[2 * 4096]; static int ev[4 * 64]; static int nev;
@@ -24,3 +25,7 @@ X(piece) void piece(int s) { amb_new(s); }
 X(play) void play(int note, int vel) { amb_play(note, vel); }
 X(chordname) char *chordname(void) { return amb_chord; }
 X(loops) AmbLoop *loops(void) { return amb_loop; }
+static float pin[20 + 1024];
+X(prismin) float *prismin(void) { return pin; }                 /* four beams, then how alive each square is */
+X(prism) int prism(int w, int h, int few) { return prism_light(pin, pin + 20, w, h, few); }
+X(prismout) float *prismout(void) { return prism_v; }
