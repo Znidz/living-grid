@@ -41,6 +41,7 @@ adb shell cmd alarm set-timezone Asia/Tokyo > /dev/null; adb shell am force-stop
 C=$(adb shell run-as $P grep -m1 ^clock files/log.txt | tr -dc 0-9:); echo "clock: the app says $C, the device $A to $B, $(adb shell date +%Z)"; [ -n "$C" ] && { [ "$C" = "$A" ] || [ "$C" = "$B" ]; } || { echo "$K: WRONG CLOCK"; touch shots/clock-bad; }
 # the link in the menu: a phone must open it. A television may have no browser, and then only shows the address
 key BACK DPAD_UP DPAD_UP DPAD_CENTER; sleep 5; snap w; L=$(adb shell run-as $P grep -m1 ^site files/log.txt | tr -d '\r'); echo "link: $L, in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus | sed 's/.* //')"; [ "$K" = tv ] || [ "$L" = "site: 0" ] || { echo "$K: THE LINK DOES NOT OPEN"; touch shots/link-bad; }
+adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 4; key BACK DPAD_UP DPAD_UP DPAD_UP DPAD_CENTER; sleep 1; snap x; key DPAD_DOWN DPAD_CENTER; sleep 4; snap y; N=$(adb shell run-as $P grep -c ^site files/log.txt | tr -d '\r'); echo "links opened: $N"; [ "$N" = 2 ] || { echo "$K: THE SUPPORT LINK DOES NOT OPEN"; touch shots/link-bad; }
 adb shell am start -W -n $P/.GridActivity > /dev/null; sleep 6; adb shell run-as $P cat files/settings.txt | tr '\n' ' '; echo
 adb logcat -d > shots/log-$K.txt; grep -E " F |FATAL|UnsatisfiedLink|AndroidRuntime: |backtrace|#0[0-9] pc" shots/log-$K.txt | cut -c20-220 | tail -40
 pip3 install -q --break-system-packages pillow; python3 - $K <<'P'                                              # the pictures, small, into the log

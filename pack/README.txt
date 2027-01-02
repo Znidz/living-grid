@@ -1,4 +1,4 @@
-LIVING GRID (working title) 0.11 for the R36S
+LIVING GRID (working title) 0.12 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 
@@ -25,6 +25,7 @@ SELECT           menu: every effect, the heartbeat,
 SELECT + START   quit
 
 MORE             https://megalithicenterprises.uk
+SUPPORT ME       https://buymeacoffee.com/znidz
 
 SPEED TEST
 SELECT > SPEED TEST takes 2 minutes. The results are in livinggrid/log.txt.

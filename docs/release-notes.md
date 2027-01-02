@@ -1,5 +1,7 @@
 Ambient music that writes itself, with a grid of squares that live and die to it. Leave it running, or bend the sound and picture with your fingers, a remote, or sticks and buttons.
 
+**New in 0.12:** a Support me link in About: https://buymeacoffee.com/znidz
+
 **New in 0.11:** megalithicenterprises.uk is in About as well.
 
 **New in 0.10:** a link to megalithicenterprises.uk in the menu.
