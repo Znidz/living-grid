@@ -19,7 +19,7 @@
 #include "shaders.h"
 #include "moods.h"
 #include "prism.h"
-#define VERSION "0.10"
+#define VERSION "0.11"
 #define SITE "MEGALITHICENTERPRISES.UK"
 #include <unistd.h>
 #ifdef __ANDROID__
@@ -230,8 +230,8 @@ static void words(void)
         menu_box(); const float m = box.m, big = m * 1.6f; rect(0, 0, VW, VH, -1, -1, 0, 0); ink(.01f, .03f, .38f, .50f * menu_in);      /* the blue of a video recorder's menu, with the squares still showing through */
         const unsigned sec = SDL_GetTicks() / 1000; char b[48]; snprintf(b, sizeof b, "SP %u:%02u:%02u", sec / 3600, sec / 60 % 60, sec % 60); const float hy = box.y - 16 * big - 8; text(box.x + 6, hy, big, about ? "> ABOUT" : "> MENU"); text(box.x + box.w - 6 - strlen(b) * 8 * m, hy + 16 * (big - m) / 2, m, b);
         if (about) {
-            static const char *const l[] = { "LIVING GRID " VERSION, "", "AMBIENT MUSIC THAT MAKES ITSELF,", "AND SQUARES THAT LIVE AND DIE", "TO IT. LEAVE IT RUNNING.", "", "BY ZNIDZ. FREE SOFTWARE, GPL 3", "GITHUB.COM/ZNIDZ/LIVING-GRID", "", "THANKS TO JOHN CONWAY FOR THE", "GAME OF LIFE, AND TO REPLICANTX0X,", "SDL AND TERMINUS FONT" };
-            for (int i = 0; i < 12; i++) text(box.x + 6, box.y + i * cl(box.rh, 0, 26), m, l[i]); }
+            static const char *const l[] = { "LIVING GRID " VERSION, "", "AMBIENT MUSIC THAT MAKES ITSELF,", "AND SQUARES THAT LIVE AND DIE", "TO IT. LEAVE IT RUNNING.", "", "BY ZNIDZ. FREE SOFTWARE, GPL 3", "GITHUB.COM/ZNIDZ/LIVING-GRID", SITE, "", "THANKS TO JOHN CONWAY FOR THE", "GAME OF LIFE, AND TO REPLICANTX0X,", "SDL AND TERMINUS FONT" };
+            for (int i = 0; i < 13; i++) text(box.x + 6, box.y + i * cl(box.rh, 0, 26), m, l[i]); }
         else {
             for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; if (i == row) continue; text(x + 6, ty, m, row_name(i)); text(x + 6 + 144 * m, ty, m, row_value(i)); }
             osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, row_name(i)); text(x + 6 + 144 * m + k * .7f, ty, m, row_value(i)); } ink(.02f, .05f, .45f, 1); } }

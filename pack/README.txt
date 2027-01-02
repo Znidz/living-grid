@@ -1,4 +1,4 @@
-LIVING GRID (working title) 0.10 for the R36S
+LIVING GRID (working title) 0.11 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 
