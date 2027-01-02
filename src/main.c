@@ -19,7 +19,8 @@
 #include "shaders.h"
 #include "moods.h"
 #include "prism.h"
-#define VERSION "0.9"
+#define VERSION "0.10"
+#define SITE "MEGALITHICENTERPRISES.UK"
 #include <unistd.h>
 #ifdef __ANDROID__
 #define ANDROID_ 1
@@ -31,7 +32,7 @@ static float rf(void) { return rand() / (RAND_MAX + 1.f); }
 static int ri(int n) { return rand() % n; }
 
 /* ---------------------------------------------------------------- settings */
-enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_CLOCK, O_COUNT, M_UPDATE = O_COUNT + !ANDROID_, M_ABOUT, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
+enum { O_LOOK, O_MOOD, O_LEAD, O_GRID, O_BLOOM, O_TRAIL, O_RAINBOW, O_SCAN, O_TUBE, O_NOISE, O_BEAT, O_WANDER, O_SLEEP, O_CLOCK, O_COUNT, M_UPDATE = O_COUNT + !ANDROID_, M_ABOUT, M_LINK, M_QUIT, M_COUNT, M_TEST = ANDROID_ ? 99 : O_COUNT };      /* the speed test writes a file, which nobody can reach on Android */
 static const char *const *const n_mood = mood_name, *const n_lead[] = { "MUSIC", "SQUARES" }, *const n_grid[] = { "64 SQUARES", "FILL SCREEN" }, *const n_amt[] = { "OFF", "LOW", "MEDIUM", "HIGH" }, *const n_on[] = { "OFF", "ON" }, *const n_sleep[] = { "OFF", "15 MIN", "30 MIN", "60 MIN" }, *const n_clock[] = { "OFF", "TIME", "WITH DATE" };
 static struct { const char *key, *name; const char *const *names; int n, v; } O[O_COUNT] = {
     { "look", "LOOK", look_name, LOOKS, 0 }, { "mood", "MOOD", mood_name, MOODS, 5 }, { "lead", "WHO LEADS", n_lead, 2, 0 }, { "grid", "GRID", n_grid, 2, 1 },
@@ -217,9 +218,11 @@ static int menu, about, row, test = -1; static float test_t; static double t_fra
 static int touch_ui, tv; static float bar_t;                    /* a phone or tablet; a television. bar_t: how long the buttons on the screen stay */
 static const char *const n_bar[5] = { "MENU", "MOOD", "LOOK", "NEW", "FREEZE" };
 static struct { int cols, rows; float rh, x, y, w, h, cw, m; } box;   /* the menu: one column, or two on a phone held sideways, with room for fingers where there is any. m: how big the letters are */
-static void menu_box(void) { box.m = touch_ui ? 1.4f : sh > 480 ? 1.25f : 1; box.cw = 290 * box.m; box.cols = touch_ui && VW >= 2 * box.cw ? 2 : 1; box.rows = (M_COUNT + box.cols - 1) / box.cols; box.rh = cl((VH - 150) / box.rows, 16 * box.m + 2, touch_ui ? 40 : 26); box.w = box.cw * box.cols; box.h = box.rows * box.rh; box.x = (VW - box.w) / 2; box.y = (VH - box.h) / 2 + 8; }
+static void menu_box(void) { box.m = touch_ui ? 1.4f : sh > 480 ? M_COUNT > 17 ? 1.15f : 1.25f : 1; box.cw = 290 * box.m; box.cols = touch_ui && VW >= 2 * box.cw ? 2 : 1; box.rows = (M_COUNT + box.cols - 1) / box.cols; box.rh = cl((VH - 150) / box.rows, 16 * box.m + 2, touch_ui ? 40 : 26); box.w = box.cw * box.cols; box.h = box.rows * box.rh; box.x = (VW - box.w) / 2; box.y = (VH - box.h) / 2 + 8; }
 static int menu_at(float x, float y) { menu_box(); const int c = floorf((x - box.x) / box.cw), r = floorf((y - box.y) / box.rh); return c < 0 || c >= box.cols || r < 0 || r >= box.rows || c * box.rows + r >= M_COUNT ? -1 : c * box.rows + r; }
 static float bar_x(int i) { return VW / 2 - 212 + i * 86; }
+static const char *row_name(int i) { return i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_UPDATE ? "UPDATE" : i == M_ABOUT ? "ABOUT" : i == M_LINK ? SITE : "QUIT"; }
+static const char *row_value(int i) { return i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_UPDATE ? u_text : i == M_ABOUT ? "VERSION " VERSION : ""; }
 static void words(void)
 {
     const int ck = O[O_CLOCK].v && !menu && test < 0; if (!menu && said_t <= 0 && test < 0 && bar_t <= 0 && !ck) return; gUseProgram(p_txt); bind(0, t_font); gEnable(GL_BLEND); gBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -230,8 +233,8 @@ static void words(void)
             static const char *const l[] = { "LIVING GRID " VERSION, "", "AMBIENT MUSIC THAT MAKES ITSELF,", "AND SQUARES THAT LIVE AND DIE", "TO IT. LEAVE IT RUNNING.", "", "BY ZNIDZ. FREE SOFTWARE, GPL 3", "GITHUB.COM/ZNIDZ/LIVING-GRID", "", "THANKS TO JOHN CONWAY FOR THE", "GAME OF LIFE, AND TO REPLICANTX0X,", "SDL AND TERMINUS FONT" };
             for (int i = 0; i < 12; i++) text(box.x + 6, box.y + i * cl(box.rh, 0, 26), m, l[i]); }
         else {
-            for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; if (i == row) continue; text(x + 6, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_UPDATE ? "UPDATE" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_UPDATE ? u_text : i == M_ABOUT ? "VERSION " VERSION : ""); }
-            osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, i < O_COUNT ? O[i].name : i == M_TEST ? "SPEED TEST" : i == M_UPDATE ? "UPDATE" : i == M_ABOUT ? "ABOUT" : "QUIT"); text(x + 6 + 144 * m + k * .7f, ty, m, i < O_COUNT ? O[i].names[O[i].v] : i == M_TEST ? "2 MINUTES" : i == M_UPDATE ? u_text : i == M_ABOUT ? "VERSION " VERSION : ""); } ink(.02f, .05f, .45f, 1); } }
+            for (int i = 0; i < M_COUNT; i++) { const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; if (i == row) continue; text(x + 6, ty, m, row_name(i)); text(x + 6 + 144 * m, ty, m, row_value(i)); }
+            osd(1); { const int i = row; const float x = box.x + i / box.rows * box.cw, y = box.y + i % box.rows * box.rh, ty = y + (box.rh - 16 * m) / 2; rect(x, y, box.cw - 2, box.rh, -1, -1, 0, 0); ink(.94f, .95f, 1, .92f); for (int k = 0; k < 1 + (sh > 480); k++) { text(x + 6 + k * .7f, ty, m, row_name(i)); text(x + 6 + 144 * m + k * .7f, ty, m, row_value(i)); } ink(.02f, .05f, .45f, 1); } }
         const char *f = about ? touch_ui ? "TAP TO GO BACK" : tv ? "BACK: MENU" : "B: MENU" : touch_ui ? "TAP TO CHANGE, OUTSIDE TO CLOSE" : tv ? "< > CHANGE  OK CHOOSE  BACK CLOSE" : "< > CHANGE   A OK   SELECT CLOSE"; text(box.x + 6, box.y + box.h + 10, m, f); osd(1); }
     else {
         if (ck) {                                             /* the clock: small, bottom right, like a television's own. Above the buttons on a phone, and a little to one side every minute, so that it never burns into a screen */
@@ -279,6 +282,14 @@ static void draw(float d)
 }
 
 /* ---------------------------------------------------------------- buttons */
+static void site(void)                                         /* opens the maker's site where there is a browser. A television or a handheld may have none, so the address is shown as well */
+{
+    menu = 0; opts(1);
+#ifdef __ANDROID__
+    printf("site: %d\n", SDL_OpenURL("https://megalithicenterprises.uk"));
+#endif
+    say("VISIT " SITE); said_t = 8;
+}
 enum { B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_X, B_Y, B_L1, B_R1, B_L2, B_R2, B_SEL, B_START, B_N };
 static int held[B_N], sel_used; static float idle, away; static SDL_GameController *gc; static SDL_Joystick *js; static int root = 9;
 static void mood(int m) { O[O_MOOD].v = m; lock(1); PJ.g[G_AMOOD] = m; lock(0); }
@@ -309,7 +320,7 @@ static void press(int b)
     if (menu) {
         if (b == B_UP) row = (row + M_COUNT - 1) % M_COUNT; if (b == B_DOWN) row = (row + 1) % M_COUNT; if (b == B_B) { menu = 0; opts(1); }
         if ((b == B_LEFT || b == B_RIGHT || b == B_A) && row < O_COUNT) change(row, b == B_LEFT ? -1 : 1);
-        if (b == B_A && row == M_TEST) { menu = 0; opts(1); test_step(); } if (b == B_A && row == M_UPDATE) update(1); if (b == B_A && row == M_ABOUT) about = 1; if (b == B_A && row == M_QUIT) quit = 1; return; }
+        if (b == B_A && row == M_TEST) { menu = 0; opts(1); test_step(); } if (b == B_A && row == M_UPDATE) update(1); if (b == B_A && row == M_ABOUT) about = 1; if (b == B_A && row == M_LINK) site(); if (b == B_A && row == M_QUIT) quit = 1; return; }
     switch (b) {
         case B_UP: cury = (cury + 1) % H; curt = 3; break; case B_DOWN: cury = (cury + H - 1) % H; curt = 3; break; case B_LEFT: curx = (curx + W - 1) % W; curt = 3; break; case B_RIGHT: curx = (curx + 1) % W; curt = 3; break;
         case B_A: lock(1); sing(curx, cury, 95); lock(0); hit(curx, cury, colour(), 3); curt = 3; break;

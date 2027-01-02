@@ -1,4 +1,4 @@
-LIVING GRID (working title) 0.9 for the R36S
+LIVING GRID (working title) 0.10 for the R36S
 
 Squares that live and die to ambient music that makes itself. Leave it running, or bend it.
 
@@ -23,6 +23,8 @@ START            pause
 SELECT           menu: every effect, the heartbeat,
                  the grid size, the sleep timer, the clock, the speed test
 SELECT + START   quit
+
+MORE             https://megalithicenterprises.uk
 
 SPEED TEST
 SELECT > SPEED TEST takes 2 minutes. The results are in livinggrid/log.txt.

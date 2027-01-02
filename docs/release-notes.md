@@ -1,5 +1,7 @@
 Ambient music that writes itself, with a grid of squares that live and die to it. Leave it running, or bend the sound and picture with your fingers, a remote, or sticks and buttons.
 
+**New in 0.10:** a link to megalithicenterprises.uk in the menu.
+
 **New in 0.9:** an optional clock. Turn on **CLOCK** in the menu for the time, or the time and date, small, in the bottom right corner. It is off until you choose it.
 
 **Prism** now works like real light. White beams cross the screen until they meet a living square, and the glass bends and splits them. Where the colours go depends on the angle, and they bend again in the next square.
